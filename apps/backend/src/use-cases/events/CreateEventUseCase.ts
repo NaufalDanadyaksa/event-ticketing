@@ -7,6 +7,7 @@ export interface CreateEventDTO {
   title: string;
   description: string;
   bannerUrl?: string | null;
+  eventLink?: string | null;
   isPaid: boolean;
   price?: number;
   bankName?: string | null;
@@ -43,6 +44,7 @@ export class CreateEventUseCase {
       slug,
       description: dto.description,
       bannerUrl: dto.bannerUrl ?? null,
+      eventLink: dto.eventLink ?? null,
       isPaid: dto.isPaid,
       price: dto.isPaid ? Number(dto.price || 0) : 0,
       bankName: dto.isPaid ? dto.bankName ?? null : null,
@@ -56,6 +58,9 @@ export class CreateEventUseCase {
       attendanceEnabled: dto.attendanceEnabled ?? true,
       attendanceSecret,
       isPublished: dto.isPublished ?? false,
+      isStarted: false,
+      startedAt: null,
+      endedAt: null,
       createdById: dto.createdById,
       createdAt: new Date(),
       updatedAt: new Date(),

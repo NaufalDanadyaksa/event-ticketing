@@ -62,3 +62,16 @@ export interface IRegistrationListItem {
   eventId: string;
   eventTitle: string;
 }
+
+export interface IRegistrationStats {
+  total: number;
+  confirmed: number;
+  waitingPayment: number;
+  paymentSubmitted: number;
+  rejected: number;
+  cancelled: number;
+  checkedIn: number;
+  notCheckedIn: number;
+  attended: number;
+  absent: number;
+}

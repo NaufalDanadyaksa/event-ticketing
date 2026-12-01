@@ -13,8 +13,8 @@ export interface UserProps {
 
 export class User {
   public readonly id: string;
-  public readonly email: string;
-  public readonly passwordHash: string;
+  public email: string;
+  public passwordHash: string;
   public name: string;
   public phone: string | null;
   public role: Role;
@@ -50,6 +50,31 @@ export class User {
     }
     if (data.phone !== undefined) {
       this.phone = data.phone ? data.phone.trim() : null;
+    }
+    this.updatedAt = new Date();
+  }
+
+  public updateByAdmin(data: {
+    name?: string;
+    email?: string;
+    phone?: string | null;
+    role?: Role;
+    passwordHash?: string;
+  }): void {
+    if (data.name !== undefined) {
+      this.name = data.name.trim();
+    }
+    if (data.email !== undefined) {
+      this.email = data.email.toLowerCase().trim();
+    }
+    if (data.phone !== undefined) {
+      this.phone = data.phone ? data.phone.trim() : null;
+    }
+    if (data.role !== undefined) {
+      this.role = data.role;
+    }
+    if (data.passwordHash !== undefined) {
+      this.passwordHash = data.passwordHash;
     }
     this.updatedAt = new Date();
   }

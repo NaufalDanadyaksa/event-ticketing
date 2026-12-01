@@ -8,7 +8,7 @@ import {
   UserAlreadyRegisteredError,
 } from '../domain/errors';
 import prisma from '../infrastructure/prisma';
-import { RegistrationStatus, CheckInStatus, AttendanceStatus } from 'shared';
+import { RegistrationStatus, CheckInStatus, AttendanceStatus, IRegistrationStats } from 'shared';
 
 export class PrismaRegistrationRepository implements IRegistrationRepository {
   constructor(private readonly client: PrismaClient = prisma) {}
@@ -103,7 +103,13 @@ export class PrismaRegistrationRepository implements IRegistrationRepository {
   async findAllByEvent(
     eventId?: string,
     status?: RegistrationStatus,
-    options?: { skip?: number; take?: number; search?: string }
+    options?: {
+      skip?: number;
+      take?: number;
+      search?: string;
+      checkInStatus?: CheckInStatus;
+      attendanceStatus?: AttendanceStatus;
+    }
   ): Promise<Registration[]> {
     const where: Prisma.RegistrationWhereInput = {};
     if (eventId) {
@@ -112,13 +118,21 @@ export class PrismaRegistrationRepository implements IRegistrationRepository {
     if (status) {
       where.status = status as any;
     }
+    if (options?.checkInStatus) {
+      where.checkInStatus = options.checkInStatus as any;
+    }
+    if (options?.attendanceStatus) {
+      where.attendanceStatus = options.attendanceStatus as any;
+    }
     if (options?.search) {
       const search = options.search.trim();
-      where.OR = [
-        { name: { contains: search } },
-        { email: { contains: search } },
-        { ticketCode: { contains: search } },
-      ];
+      if (search) {
+        where.OR = [
+          { name: { contains: search } },
+          { email: { contains: search } },
+          { ticketCode: { contains: search } },
+        ];
+      }
     }
 
     const list = await this.client.registration.findMany({
@@ -129,6 +143,78 @@ export class PrismaRegistrationRepository implements IRegistrationRepository {
     });
 
     return list.map(r => this.toDomain(r));
+  }
+
+  async getStats(filters?: { eventId?: string; search?: string }): Promise<IRegistrationStats> {
+    const where: Prisma.RegistrationWhereInput = {};
+    if (filters?.eventId) {
+      where.eventId = filters.eventId;
+    }
+    if (filters?.search) {
+      const search = filters.search.trim();
+      if (search) {
+        where.OR = [
+          { name: { contains: search } },
+          { email: { contains: search } },
+          { ticketCode: { contains: search } },
+        ];
+      }
+    }
+
+    const [statusGroups, checkInGroups, attendanceGroups] = await Promise.all([
+      this.client.registration.groupBy({
+        by: ['status'],
+        where,
+        _count: { _all: true },
+      }),
+      this.client.registration.groupBy({
+        by: ['checkInStatus'],
+        where,
+        _count: { _all: true },
+      }),
+      this.client.registration.groupBy({
+        by: ['attendanceStatus'],
+        where,
+        _count: { _all: true },
+      }),
+    ]);
+
+    const stats: IRegistrationStats = {
+      total: 0,
+      confirmed: 0,
+      waitingPayment: 0,
+      paymentSubmitted: 0,
+      rejected: 0,
+      cancelled: 0,
+      checkedIn: 0,
+      notCheckedIn: 0,
+      attended: 0,
+      absent: 0,
+    };
+
+    for (const group of statusGroups) {
+      const count = group._count._all;
+      stats.total += count;
+      if (group.status === RegistrationStatus.CONFIRMED) stats.confirmed = count;
+      else if (group.status === RegistrationStatus.WAITING_PAYMENT) stats.waitingPayment = count;
+      else if (group.status === RegistrationStatus.PAYMENT_SUBMITTED) stats.paymentSubmitted = count;
+      else if (group.status === RegistrationStatus.REJECTED) stats.rejected = count;
+      else if (group.status === RegistrationStatus.CANCELLED) stats.cancelled = count;
+    }
+
+    for (const group of checkInGroups) {
+      const count = group._count._all;
+      if (group.checkInStatus === CheckInStatus.CHECKED_IN) stats.checkedIn = count;
+      else if (group.checkInStatus === CheckInStatus.NOT_CHECKED_IN) stats.notCheckedIn = count;
+    }
+
+    for (const group of attendanceGroups) {
+      const count = group._count._all;
+      if (group.attendanceStatus === AttendanceStatus.ATTENDED) stats.attended = count;
+      else if (group.attendanceStatus === AttendanceStatus.ABSENT) stats.absent = count;
+    }
+
+    return stats;
   }
 
   async findByUserId(userId: string): Promise<Registration[]> {

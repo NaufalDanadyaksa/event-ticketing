@@ -1,9 +1,12 @@
+import { EventAlreadyEndedError, EventNotPublishedError } from '../errors/DomainErrors';
+
 export interface EventProps {
   id: string;
   title: string;
   slug: string;
   description: string;
   bannerUrl?: string | null;
+  eventLink?: string | null;
   isPaid: boolean;
   price: number;
   bankName?: string | null;
@@ -17,6 +20,9 @@ export interface EventProps {
   attendanceEnabled: boolean;
   attendanceSecret: string;
   isPublished: boolean;
+  isStarted?: boolean;
+  startedAt?: Date | null;
+  endedAt?: Date | null;
   createdById: string;
   createdAt: Date;
   updatedAt: Date;
@@ -28,6 +34,7 @@ export interface PublicEventJSON {
   slug: string;
   description: string;
   bannerUrl: string | null;
+  eventLink: string | null;
   isPaid: boolean;
   price: number;
   bankName: string | null;
@@ -40,6 +47,9 @@ export interface PublicEventJSON {
   location: string;
   attendanceEnabled: boolean;
   isPublished: boolean;
+  isStarted: boolean;
+  startedAt: Date | null;
+  endedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -50,6 +60,7 @@ export class Event {
   public slug: string;
   public description: string;
   public bannerUrl: string | null;
+  public eventLink: string | null;
   public isPaid: boolean;
   public price: number;
   public bankName: string | null;
@@ -63,6 +74,9 @@ export class Event {
   public attendanceEnabled: boolean;
   public attendanceSecret: string;
   public isPublished: boolean;
+  public isStarted: boolean;
+  public startedAt: Date | null;
+  public endedAt: Date | null;
   public readonly createdById: string;
   public readonly createdAt: Date;
   public updatedAt: Date;
@@ -73,6 +87,7 @@ export class Event {
     this.slug = props.slug;
     this.description = props.description;
     this.bannerUrl = props.bannerUrl ?? null;
+    this.eventLink = props.eventLink ?? null;
     this.isPaid = props.isPaid;
     this.price = Number(props.price);
     this.bankName = props.bankName ?? null;
@@ -86,6 +101,9 @@ export class Event {
     this.attendanceEnabled = props.attendanceEnabled;
     this.attendanceSecret = props.attendanceSecret;
     this.isPublished = props.isPublished;
+    this.isStarted = props.isStarted ?? false;
+    this.startedAt = props.startedAt ? new Date(props.startedAt) : null;
+    this.endedAt = props.endedAt ? new Date(props.endedAt) : null;
     this.createdById = props.createdById;
     this.createdAt = new Date(props.createdAt);
     this.updatedAt = new Date(props.updatedAt);
@@ -127,6 +145,40 @@ export class Event {
     return at.getTime() > this.eventEndDate.getTime();
   }
 
+  public start(at: Date = new Date()): void {
+    if (!this.isPublished) {
+      throw new EventNotPublishedError();
+    }
+    if (this.endedAt !== null) {
+      throw new EventAlreadyEndedError();
+    }
+    this.isStarted = true;
+    this.startedAt = new Date(at);
+    this.updatedAt = new Date(at);
+  }
+
+  public end(at: Date = new Date()): void {
+    this.isStarted = false;
+    this.endedAt = new Date(at);
+    this.updatedAt = new Date(at);
+  }
+
+  public isOpenForCheckInAndAttendance(): {
+    allowed: boolean;
+    reason?: 'NOT_PUBLISHED' | 'NOT_STARTED' | 'ENDED';
+  } {
+    if (!this.isPublished) {
+      return { allowed: false, reason: 'NOT_PUBLISHED' };
+    }
+    if (this.endedAt !== null) {
+      return { allowed: false, reason: 'ENDED' };
+    }
+    if (!this.isStarted) {
+      return { allowed: false, reason: 'NOT_STARTED' };
+    }
+    return { allowed: true };
+  }
+
   public toPublicJSON(): PublicEventJSON {
     return {
       id: this.id,
@@ -134,6 +186,7 @@ export class Event {
       slug: this.slug,
       description: this.description,
       bannerUrl: this.bannerUrl,
+      eventLink: this.eventLink,
       isPaid: this.isPaid,
       price: this.price,
       bankName: this.isPaid ? this.bankName : null,
@@ -146,6 +199,9 @@ export class Event {
       location: this.location,
       attendanceEnabled: this.attendanceEnabled,
       isPublished: this.isPublished,
+      isStarted: this.isStarted,
+      startedAt: this.startedAt,
+      endedAt: this.endedAt,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };

@@ -8,10 +8,51 @@ const booleanPreprocessor = (val: unknown) => {
   return val;
 };
 
+const emptyStringToNull = (val: unknown) => {
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    return trimmed === '' ? null : trimmed;
+  }
+  return val;
+};
+
+const isSafeHttpUrl = (val: string): boolean => {
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+const OptionalHttpUrlSchema = z.preprocess(
+  emptyStringToNull,
+  z
+    .string()
+    .max(500, 'URL maksimal 500 karakter')
+    .refine(isSafeHttpUrl, 'URL harus valid dan diawali http:// atau https://')
+    .optional()
+    .nullable()
+);
+
+const OptionalBannerUrlSchema = z.preprocess(
+  emptyStringToNull,
+  z
+    .string()
+    .max(500, 'URL banner maksimal 500 karakter')
+    .refine(
+      (val) => val.startsWith('/uploads/') || isSafeHttpUrl(val),
+      'URL banner harus berupa path upload valid atau link http:// / https://'
+    )
+    .optional()
+    .nullable()
+);
+
 export const CreateEventSchema = z.object({
   title: z.string().min(3, 'Judul event minimal 3 karakter').max(200, 'Judul event maksimal 200 karakter'),
   description: z.string().min(10, 'Deskripsi minimal 10 karakter'),
-  bannerUrl: z.string().optional().nullable(),
+  bannerUrl: OptionalBannerUrlSchema,
+  eventLink: OptionalHttpUrlSchema,
   isPaid: z.preprocess(booleanPreprocessor, z.boolean().default(false)),
   price: z.coerce.number().min(0, 'Harga tidak boleh negatif').default(0),
   bankName: z.string().optional().nullable(),
@@ -47,7 +88,8 @@ export const CreateEventSchema = z.object({
 export const UpdateEventSchema = z.object({
   title: z.string().min(3, 'Judul event minimal 3 karakter').max(200, 'Judul event maksimal 200 karakter').optional(),
   description: z.string().min(10, 'Deskripsi minimal 10 karakter').optional(),
-  bannerUrl: z.string().optional().nullable(),
+  bannerUrl: OptionalBannerUrlSchema,
+  eventLink: OptionalHttpUrlSchema,
   isPaid: z.preprocess(booleanPreprocessor, z.boolean().optional()),
   price: z.coerce.number().min(0, 'Harga tidak boleh negatif').optional(),
   bankName: z.string().optional().nullable(),

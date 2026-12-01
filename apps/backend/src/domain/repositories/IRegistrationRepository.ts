@@ -1,5 +1,5 @@
 import { Registration } from '../entities/Registration';
-import { RegistrationStatus, CheckInStatus, AttendanceStatus } from 'shared';
+import { RegistrationStatus, CheckInStatus, AttendanceStatus, IRegistrationStats } from 'shared';
 
 export interface FindRegistrationsFilter {
   eventId?: string;
@@ -33,8 +33,15 @@ export interface IRegistrationRepository {
   findAllByEvent(
     eventId?: string,
     status?: RegistrationStatus,
-    options?: { skip?: number; take?: number; search?: string }
+    options?: {
+      skip?: number;
+      take?: number;
+      search?: string;
+      checkInStatus?: CheckInStatus;
+      attendanceStatus?: AttendanceStatus;
+    }
   ): Promise<Registration[]>;
+  getStats(filters?: { eventId?: string; search?: string }): Promise<IRegistrationStats>;
   findByUserId(userId: string): Promise<Registration[]>;
   countByEventId(eventId: string, statuses?: RegistrationStatus[]): Promise<number>;
   create(registration: Registration): Promise<Registration>;

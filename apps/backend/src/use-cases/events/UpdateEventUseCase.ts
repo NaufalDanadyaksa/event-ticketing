@@ -8,6 +8,7 @@ export interface UpdateEventDTO {
   title?: string;
   description?: string;
   bannerUrl?: string | null;
+  eventLink?: string | null;
   isPaid?: boolean;
   price?: number;
   bankName?: string | null;
@@ -47,7 +48,10 @@ export class UpdateEventUseCase {
       event.description = dto.description;
     }
     if (dto.bannerUrl !== undefined) {
-      event.bannerUrl = dto.bannerUrl;
+      event.bannerUrl = dto.bannerUrl ?? null;
+    }
+    if (dto.eventLink !== undefined) {
+      event.eventLink = dto.eventLink ?? null;
     }
     if (dto.isPaid !== undefined) {
       event.isPaid = dto.isPaid;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AttendanceStatus, CheckInStatus, RegistrationStatus } from '../enums';
 
 export const GuestRegisterSchema = z.object({
   name: z.string().min(2, 'Nama minimal 2 karakter').max(100, 'Nama maksimal 100 karakter'),
@@ -36,8 +37,19 @@ export const AttendanceVerifySchema = z.object({
   path: ['magicToken'],
 });
 
+export const ParticipantFilterSchema = z.object({
+  eventId: z.string().uuid('Format eventId tidak valid').optional(),
+  status: z.nativeEnum(RegistrationStatus).optional(),
+  checkInStatus: z.nativeEnum(CheckInStatus).optional(),
+  attendanceStatus: z.nativeEnum(AttendanceStatus).optional(),
+  search: z.string().max(100, 'Kata kunci pencarian maksimal 100 karakter').optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(5000).optional(),
+});
+
 export type GuestRegisterInput = z.infer<typeof GuestRegisterSchema>;
 export type AttendeeRegisterInput = z.infer<typeof AttendeeRegisterSchema>;
 export type ReviewPaymentInput = z.infer<typeof ReviewPaymentSchema>;
 export type StaffCheckInInput = z.infer<typeof StaffCheckInSchema>;
 export type AttendanceVerifyInput = z.infer<typeof AttendanceVerifySchema>;
+export type ParticipantFilterInput = z.infer<typeof ParticipantFilterSchema>;

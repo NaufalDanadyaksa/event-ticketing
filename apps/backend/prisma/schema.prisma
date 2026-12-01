@@ -54,6 +54,7 @@ model Event {
   slug                 String         @unique
   description          String         @db.Text
   bannerUrl            String?
+  eventLink            String?        @db.VarChar(500)
 
   isPaid               Boolean        @default(false)
   price                Decimal        @default(0.00) @db.Decimal(10, 2)
@@ -71,6 +72,9 @@ model Event {
   attendanceSecret     String
 
   isPublished          Boolean        @default(false)
+  isStarted            Boolean        @default(false)
+  startedAt            DateTime?
+  endedAt              DateTime?
 
   createdById          String
   createdBy            User           @relation("AdminEvents", fields: [createdById], references: [id])

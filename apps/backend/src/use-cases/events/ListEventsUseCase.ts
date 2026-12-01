@@ -6,6 +6,7 @@ export interface EventListItemOutput {
   slug: string;
   description: string;
   bannerUrl: string | null;
+  eventLink: string | null;
   isPaid: boolean;
   price: number;
   eventStartDate: Date;
@@ -15,6 +16,9 @@ export interface EventListItemOutput {
   maxParticipants: number;
   registeredCount: number;
   isPublished: boolean;
+  isStarted: boolean;
+  startedAt: Date | null;
+  endedAt: Date | null;
   attendanceEnabled: boolean;
   createdAt: Date;
 }
@@ -31,6 +35,7 @@ export class ListEventsUseCase {
       slug: event.slug,
       description: event.description,
       bannerUrl: event.bannerUrl,
+      eventLink: event.eventLink,
       isPaid: event.isPaid,
       price: event.price,
       eventStartDate: event.eventStartDate,
@@ -40,6 +45,9 @@ export class ListEventsUseCase {
       maxParticipants: event.maxParticipants,
       registeredCount,
       isPublished: event.isPublished,
+      isStarted: event.isStarted,
+      startedAt: event.startedAt,
+      endedAt: event.endedAt,
       attendanceEnabled: event.attendanceEnabled,
       createdAt: event.createdAt,
     }));

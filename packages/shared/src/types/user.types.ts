@@ -22,3 +22,18 @@ export interface IUserProfile {
   phone?: string | null;
   role: Role;
 }
+
+export interface IUserStats {
+  total: number;
+  admin: number;
+  staff: number;
+  user: number;
+}
+
+export interface IAdminUserListResponse {
+  users: IUser[];
+  total: number;
+  page: number;
+  limit: number;
+  stats: IUserStats;
+}

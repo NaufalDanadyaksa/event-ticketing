@@ -4,6 +4,10 @@ import {
   RegistrationNotFoundError,
   TicketNotConfirmedError,
   TicketAlreadyCheckedInError,
+  EventNotFoundError,
+  EventNotStartedError,
+  EventAlreadyEndedError,
+  EventNotPublishedError,
 } from '../../domain/errors';
 import { IRegistrationRepository, IEventRepository } from '../../domain/repositories';
 
@@ -21,7 +25,7 @@ export interface GateCheckInResult {
 export class VerifyGateCheckInUseCase {
   constructor(
     private readonly registrationRepository: IRegistrationRepository,
-    private readonly eventRepository?: IEventRepository
+    private readonly eventRepository: IEventRepository
   ) {}
 
   public async execute(dto: VerifyGateCheckInDTO): Promise<GateCheckInResult> {
@@ -40,7 +44,32 @@ export class VerifyGateCheckInUseCase {
       );
     }
 
-    // 3. Ensure attendee has not already checked in
+    // 3. Fetch event and validate check-in availability
+    const event = await this.eventRepository.findById(registration.eventId);
+    if (!event) {
+      throw new EventNotFoundError('Event tidak ditemukan');
+    }
+
+    const openStatus = event.isOpenForCheckInAndAttendance();
+    if (!openStatus.allowed) {
+      if (openStatus.reason === 'NOT_STARTED') {
+        throw new EventNotStartedError(
+          `Event "${event.title}" belum dimulai oleh Admin. Check-in hanya dapat dilakukan setelah event dimulai.`
+        );
+      }
+      if (openStatus.reason === 'ENDED') {
+        throw new EventAlreadyEndedError(
+          `Event "${event.title}" telah berakhir. Check-in gerbang sudah ditutup.`
+        );
+      }
+      if (openStatus.reason === 'NOT_PUBLISHED') {
+        throw new EventNotPublishedError(
+          `Event "${event.title}" belum dipublikasikan.`
+        );
+      }
+    }
+
+    // 4. Ensure attendee has not already checked in
     if (registration.checkInStatus === CheckInStatus.CHECKED_IN) {
       const checkedInTime = registration.checkedInAt
         ? registration.checkedInAt.toLocaleTimeString('id-ID')
@@ -50,15 +79,9 @@ export class VerifyGateCheckInUseCase {
       );
     }
 
-    // 4. Update check-in status
+    // 5. Update check-in status
     registration.checkIn(dto.staffId);
     const updatedRegistration = await this.registrationRepository.update(registration);
-
-    // 5. Optionally retrieve event info for presenter/scanner display
-    let event: Event | null = null;
-    if (this.eventRepository) {
-      event = await this.eventRepository.findById(updatedRegistration.eventId);
-    }
 
     return {
       registration: updatedRegistration,

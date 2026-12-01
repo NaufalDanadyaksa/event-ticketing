@@ -2,6 +2,8 @@ import { CheckInStatus, AttendanceStatus, IAttendanceVerifyResult } from 'shared
 import { Registration } from '../../domain/entities';
 import {
   EventNotFoundError,
+  EventNotStartedError,
+  EventAlreadyEndedError,
   RegistrationNotFoundError,
   InvalidAttendanceTokenError,
   NotCheckedInError,
@@ -45,6 +47,20 @@ export class VerifyDynamicAttendanceUseCase {
 
     if (!event.attendanceEnabled) {
       throw new InvalidAttendanceTokenError('Sesi absensi untuk event ini sedang tidak dibuka');
+    }
+
+    const openStatus = event.isOpenForCheckInAndAttendance();
+    if (!openStatus.allowed) {
+      if (openStatus.reason === 'NOT_STARTED') {
+        throw new EventNotStartedError(
+          `Event "${event.title}" belum dimulai oleh Admin. Absensi hanya dapat dilakukan setelah event dimulai.`
+        );
+      }
+      if (openStatus.reason === 'ENDED') {
+        throw new EventAlreadyEndedError(
+          `Event "${event.title}" telah diakhiri oleh Admin. Sesi absensi sudah ditutup.`
+        );
+      }
     }
 
     // Validate event schedule window (2 hours before start until 2 hours after end)

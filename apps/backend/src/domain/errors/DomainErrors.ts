@@ -112,3 +112,38 @@ export class InvalidCredentialsError extends DomainError {
     super(message);
   }
 }
+
+export class EventNotStartedError extends DomainError {
+  public readonly statusCode = 400;
+  constructor(message = 'Event belum dimulai oleh Admin. Check-in dan absensi hanya dapat dilakukan setelah event dimulai.') {
+    super(message);
+  }
+}
+
+export class EventAlreadyEndedError extends DomainError {
+  public readonly statusCode = 400;
+  constructor(message = 'Event telah diakhiri oleh Admin.') {
+    super(message);
+  }
+}
+
+export class EventNotPublishedError extends DomainError {
+  public readonly statusCode = 400;
+  constructor(message = 'Event harus dipublikasikan terlebih dahulu sebelum dimulai.') {
+    super(message);
+  }
+}
+
+export class CannotDeleteSelfError extends DomainError {
+  public readonly statusCode = 400;
+  constructor(message = 'Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif') {
+    super(message);
+  }
+}
+
+export class UserHasRelatedDataError extends DomainError {
+  public readonly statusCode = 400;
+  constructor(message = 'User tidak dapat dihapus karena masih memiliki data event yang dibuat') {
+    super(message);
+  }
+}

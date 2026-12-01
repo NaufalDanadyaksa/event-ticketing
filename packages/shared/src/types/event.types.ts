@@ -4,6 +4,7 @@ export interface IEvent {
   slug: string;
   description: string;
   bannerUrl?: string | null;
+  eventLink?: string | null;
   isPaid: boolean;
   price: number | string;
   bankName?: string | null;
@@ -16,6 +17,9 @@ export interface IEvent {
   location: string;
   attendanceEnabled: boolean;
   isPublished: boolean;
+  isStarted: boolean;
+  startedAt?: Date | string | null;
+  endedAt?: Date | string | null;
   createdById: string;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -27,6 +31,7 @@ export interface IEventListItem {
   slug: string;
   description: string;
   bannerUrl?: string | null;
+  eventLink?: string | null;
   isPaid: boolean;
   price: number | string;
   eventStartDate: Date | string;
@@ -36,6 +41,9 @@ export interface IEventListItem {
   maxParticipants: number;
   registeredCount: number;
   isPublished: boolean;
+  isStarted: boolean;
+  startedAt?: Date | string | null;
+  endedAt?: Date | string | null;
 }
 
 export interface IEventAvailability {

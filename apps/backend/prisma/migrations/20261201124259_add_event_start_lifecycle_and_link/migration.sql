@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE `events` ADD COLUMN `endedAt` DATETIME(3) NULL,
+    ADD COLUMN `eventLink` VARCHAR(500) NULL,
+    ADD COLUMN `isStarted` BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN `startedAt` DATETIME(3) NULL;

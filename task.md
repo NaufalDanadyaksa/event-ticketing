@@ -1067,9 +1067,9 @@
 
 ### Phase 7.1: Shared Models, Schemas & Types (`packages/shared`)
 
-- [ ] **7.1.1** Perbarui `packages/shared/src/types/event.types.ts`:
+- [x] **7.1.1** Perbarui `packages/shared/src/types/event.types.ts`:
   - Tambahkan field `eventLink?: string | null;`, `isStarted: boolean;`, `startedAt?: Date | string | null;`, `endedAt?: Date | string | null;` pada interface `IEvent` dan `IEventListItem`
-- [ ] **7.1.2** Perbarui `packages/shared/src/types/registration.types.ts`:
+- [x] **7.1.2** Perbarui `packages/shared/src/types/registration.types.ts`:
   - Tambahkan interface `IRegistrationStats`:
     ```typescript
     export interface IRegistrationStats {
@@ -1085,58 +1085,58 @@
       absent: number;
     }
     ```
-- [ ] **7.1.3** Perbarui `packages/shared/src/types/user.types.ts`:
+- [x] **7.1.3** Perbarui `packages/shared/src/types/user.types.ts`:
   - Tambahkan interface `IUserStats`: `{ total: number; admin: number; staff: number; user: number }`
   - Tambahkan interface `IAdminUserListResponse`: `{ users: IUser[]; total: number; page: number; limit: number; stats: IUserStats }`
-- [ ] **7.1.4** Perbarui `packages/shared/src/validations/event.schema.ts`:
+- [x] **7.1.4** Perbarui `packages/shared/src/validations/event.schema.ts`:
   - Buat validator helper URL aman (`http://` atau `https://` saja, menolak `javascript:`/`data:` XSS) dan preprocessor empty-string ke `null`
   - Tambahkan field opsional `eventLink` ke `CreateEventSchema` dan `UpdateEventSchema`
   - Perbarui validasi `bannerUrl` agar menerima path internal `/uploads/...`, URL eksternal `http(s)://...`, atau `null` (saat banner dihapus)
-- [ ] **7.1.5** Perbarui `packages/shared/src/validations/registration.schema.ts`:
+- [x] **7.1.5** Perbarui `packages/shared/src/validations/registration.schema.ts`:
   - Tambahkan `ParticipantFilterSchema` untuk memvalidasi query filter laporan & export peserta (`eventId?`, `status?`, `checkInStatus?`, `attendanceStatus?`, `search?`, `page?`, `limit?`)
-- [ ] **7.1.6** Buat `packages/shared/src/validations/user.schema.ts` dan re-export di `packages/shared/src/validations/index.ts` serta `packages/shared/src/index.ts`:
+- [x] **7.1.6** Buat `packages/shared/src/validations/user.schema.ts` dan re-export di `packages/shared/src/validations/index.ts` serta `packages/shared/src/index.ts`:
   - `AdminCreateUserSchema`: `name` (min 2, max 100), `email` (email valid), `password` (min 8, minimal 1 huruf besar & 1 angka), `phone` (optional/nullable), `role` (`z.nativeEnum(Role)`)
   - `AdminUpdateUserSchema`: `name?`, `email?`, `phone?`, `role?`, dan `password?` (opsional; jika tidak kosong maka wajib memenuhi aturan kekuatan password)
-- [ ] **7.1.7** Build & verifikasi `packages/shared`:
+- [x] **7.1.7** Build & verifikasi `packages/shared`:
   - Jalankan `npm run type-check -w packages/shared` dan `npm run build -w packages/shared`
 
 ### Phase 7.2: Database Schema & Migration (Prisma MySQL)
 
-- [ ] **7.2.1** Perbarui `apps/backend/prisma/schema.prisma` pada model `Event`:
+- [x] **7.2.1** Perbarui `apps/backend/prisma/schema.prisma` pada model `Event`:
   - Tambahkan `eventLink String? @db.VarChar(500)`
   - Tambahkan `isStarted Boolean @default(false)`
   - Tambahkan `startedAt DateTime?`
   - Tambahkan `endedAt DateTime?`
-- [ ] **7.2.2** Jalankan migrasi Prisma & generate client:
+- [x] **7.2.2** Jalankan migrasi Prisma & generate client:
   - Jalankan `cd apps/backend && npx prisma migrate dev --name add_event_start_lifecycle_and_link`
   - Jalankan `cd apps/backend && npx prisma generate`
-- [ ] **7.2.3** Verifikasi struktur tabel `events` di MySQL memiliki kolom `eventLink`, `isStarted`, `startedAt`, dan `endedAt`
+- [x] **7.2.3** Verifikasi struktur tabel `events` di MySQL memiliki kolom `eventLink`, `isStarted`, `startedAt`, dan `endedAt`
 
 ### Phase 7.3: Backend Domain & Application Layer (`apps/backend/src`)
 
 #### 7.3.A Domain Entities & Domain Errors
-- [ ] **7.3.1** Perbarui `apps/backend/src/domain/errors/DomainErrors.ts`:
+- [x] **7.3.1** Perbarui `apps/backend/src/domain/errors/DomainErrors.ts`:
   - Tambahkan `EventNotStartedError` (`statusCode = 400`)
   - Tambahkan `EventAlreadyEndedError` (`statusCode = 400`)
   - Tambahkan `EventNotPublishedError` (`statusCode = 400`)
   - Tambahkan `CannotDeleteSelfError` (`statusCode = 400`)
   - Tambahkan `UserHasRelatedDataError` (`statusCode = 400`)
-- [ ] **7.3.2** Perbarui `apps/backend/src/domain/entities/Event.ts`:
+- [x] **7.3.2** Perbarui `apps/backend/src/domain/entities/Event.ts`:
   - Tambahkan properti `eventLink: string | null`, `isStarted: boolean`, `startedAt: Date | null`, `endedAt: Date | null` pada `EventProps`, `PublicEventJSON`, constructor, dan `toPublicJSON()`
   - Tambahkan method bisnis murni:
     - `start(at: Date = new Date()): void` (validasi `isPublished`, validasi `endedAt === null`, set `isStarted = true`, `startedAt = at`)
     - `end(at: Date = new Date()): void` (set `isStarted = false`, `endedAt = at`)
     - `isOpenForCheckInAndAttendance(): { allowed: boolean; reason?: 'NOT_PUBLISHED' | 'NOT_STARTED' | 'ENDED' }`
-- [ ] **7.3.3** Perbarui `apps/backend/src/domain/entities/User.ts`:
+- [x] **7.3.3** Perbarui `apps/backend/src/domain/entities/User.ts`:
   - Ubah visibilitas agar `email` dan `passwordHash` dapat diperbarui secara terkontrol melalui method `updateByAdmin(data: { name?: string; email?: string; phone?: string | null; role?: Role; passwordHash?: string })`
 
 #### 7.3.B Repository Interfaces & Concrete Prisma Repositories
-- [ ] **7.3.4** Perbarui `apps/backend/src/repositories/PrismaEventRepository.ts`:
+- [x] **7.3.4** Perbarui `apps/backend/src/repositories/PrismaEventRepository.ts`:
   - Map kolom `eventLink`, `isStarted`, `startedAt`, dan `endedAt` pada `toDomain()`, `create()`, dan `update()`
-- [ ] **7.3.5** Perbarui `apps/backend/src/domain/repositories/IRegistrationRepository.ts` & `PrismaRegistrationRepository.ts`:
+- [x] **7.3.5** Perbarui `apps/backend/src/domain/repositories/IRegistrationRepository.ts` & `PrismaRegistrationRepository.ts`:
   - Perbarui `findAllByEvent` (atau tambah dukungan filter `checkInStatus` & `attendanceStatus`) untuk mendukung filtering lengkap pendaftar, check-in, dan absensi
   - Tambahkan method `getStats(filters: { eventId?: string; search?: string }): Promise<IRegistrationStats>` menggunakan agregasi Prisma (`groupBy` / `count`)
-- [ ] **7.3.6** Perbarui `apps/backend/src/domain/repositories/IUserRepository.ts` & `PrismaUserRepository.ts`:
+- [x] **7.3.6** Perbarui `apps/backend/src/domain/repositories/IUserRepository.ts` & `PrismaUserRepository.ts`:
   - Tambahkan kontrak & implementasi:
     - `findAll(filters?: { search?: string; role?: Role; skip?: number; take?: number }): Promise<{ users: User[]; total: number }>`
     - `countByRole(): Promise<{ total: number; admin: number; staff: number; user: number }>`
@@ -1145,34 +1145,34 @@
   - Perbarui `PrismaUserRepository.update(user)` agar turut menyimpan pembaruan kolom `email`
 
 #### 7.3.C Application Use Cases
-- [ ] **7.3.7** Perbarui Use Cases Event (`apps/backend/src/use-cases/events/`):
+- [x] **7.3.7** Perbarui Use Cases Event (`apps/backend/src/use-cases/events/`):
   - `CreateEventUseCase.ts`: Terima dan simpan `eventLink`, inisialisasi `isStarted: false`, `startedAt: null`, `endedAt: null`
   - `UpdateEventUseCase.ts`: Dukungan update `eventLink` (termasuk reset ke `null`) serta reset `bannerUrl` ke `null` bila dikosongkan
   - `ListEventsUseCase.ts`: Sertakan `eventLink`, `isStarted`, `startedAt`, dan `endedAt` pada `EventListItemOutput`
-- [ ] **7.3.8** Buat `apps/backend/src/use-cases/events/StartEventUseCase.ts` & `EndEventUseCase.ts`:
+- [x] **7.3.8** Buat `apps/backend/src/use-cases/events/StartEventUseCase.ts` & `EndEventUseCase.ts`:
   - `StartEventUseCase`: Cek event exist (`EventNotFoundError`), cek `isPublished` (`EventNotPublishedError`), cek belum berakhir (`EventAlreadyEndedError`), panggil `event.start()`, simpan & kembalikan `event.toPublicJSON()`
   - `EndEventUseCase`: Cek event exist, validasi event pernah dimulai (`startedAt !== null` / `isStarted`), panggil `event.end()`, simpan & kembalikan `event.toPublicJSON()`
-- [ ] **7.3.9** Perbarui `apps/backend/src/use-cases/staff/VerifyGateCheckInUseCase.ts`:
+- [x] **7.3.9** Perbarui `apps/backend/src/use-cases/staff/VerifyGateCheckInUseCase.ts`:
   - Jadikan `eventRepository` wajib pada constructor
   - Ambil data `event` berdasarkan `registration.eventId`, lempar `EventNotFoundError` jika tidak ada
   - Panggil `event.isOpenForCheckInAndAttendance()`:
     - Jika `NOT_STARTED` → lempar `EventNotStartedError` (`"Event \"<title>\" belum dimulai oleh Admin. Check-in hanya dapat dilakukan setelah event dimulai."`)
     - Jika `ENDED` → lempar `EventAlreadyEndedError` (`"Event \"<title>\" telah berakhir. Check-in gerbang sudah ditutup."`)
     - Jika `NOT_PUBLISHED` → lempar `EventNotPublishedError`
-- [ ] **7.3.10** Perbarui `apps/backend/src/use-cases/attendance/VerifyDynamicAttendanceUseCase.ts`:
+- [x] **7.3.10** Perbarui `apps/backend/src/use-cases/attendance/VerifyDynamicAttendanceUseCase.ts`:
   - Setelah cek `event.isPublished` dan `event.attendanceEnabled`, panggil `event.isOpenForCheckInAndAttendance()`:
     - Jika `NOT_STARTED` → lempar `EventNotStartedError` (`"Event \"<title>\" belum dimulai oleh Admin. Absensi hanya dapat dilakukan setelah event dimulai."`)
     - Jika `ENDED` → lempar `EventAlreadyEndedError` (`"Event \"<title>\" telah diakhiri oleh Admin. Sesi absensi sudah ditutup."`)
-- [ ] **7.3.11** Buat Use Cases Laporan & Export Peserta (`apps/backend/src/use-cases/registrations/`):
+- [x] **7.3.11** Buat Use Cases Laporan & Export Peserta (`apps/backend/src/use-cases/registrations/`):
   - `GetParticipantStatsUseCase.ts`: Memanggil `registrationRepository.getStats({ eventId, search })` dan mengembalikan `IRegistrationStats`
   - `ExportParticipantsCsvUseCase.ts`: Mengambil seluruh registrasi sesuai filter (`eventId`, `status`, `checkInStatus`, `attendanceStatus`, `search`), melakukan batch lookup `eventRepository.findByIds()`, menyusun baris CSV dengan UTF-8 BOM (`\uFEFF`), dan menerapkan helper sanitasi anti *CSV Formula Injection* (prefix `'` untuk sel berawalan `=`, `+`, `-`, `@`, `\t`, `\r`)
-- [ ] **7.3.12** Buat Use Cases Master Data User (`apps/backend/src/use-cases/users/`):
+- [x] **7.3.12** Buat Use Cases Master Data User (`apps/backend/src/use-cases/users/`):
   - `ListUsersUseCase.ts`: Ambil list user terpaginasi + filter `search`/`role` + ringkasan `countByRole()`
   - `GetUserDetailUseCase.ts`: Ambil detail user by ID (`UserNotFoundError` jika tidak ada)
   - `CreateUserUseCase.ts`: Validasi email unik (`DuplicateEmailError`), hash password dengan bcrypt, simpan user baru
   - `UpdateUserUseCase.ts`: Cek user exist, cek email unik bila berubah (`DuplicateEmailError`), cegah admin menurunkan role dirinya sendiri (`ForbiddenError`), hash password baru bila diisi, simpan
   - `DeleteUserUseCase.ts`: Cek user exist, larang hapus akun sendiri (`CannotDeleteSelfError`), cek `hasCreatedEvents(id)` (`UserHasRelatedDataError`), hapus user
-- [ ] **7.3.13** Ekspor seluruh use case baru di `apps/backend/src/use-cases/events/index.ts`, `registrations/index.ts`, `users/index.ts`, dan `use-cases/index.ts`
+- [x] **7.3.13** Ekspor seluruh use case baru di `apps/backend/src/use-cases/events/index.ts`, `registrations/index.ts`, `users/index.ts`, dan `use-cases/index.ts`
 
 ### Phase 7.4: Backend Delivery Mechanism (Controllers, Routes, Middlewares)
 

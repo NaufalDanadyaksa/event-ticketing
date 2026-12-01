@@ -1,11 +1,18 @@
 import { apiClient, ApiResponse } from './apiClient';
 import type {
   IEvent,
+  IEventAvailability,
   IRegistrationListItem,
   ILiveAttendanceToken,
   ReviewPaymentInput,
   IRegistration,
 } from 'shared';
+
+export interface AdminEventDetailResponse {
+  event: IEvent;
+  registeredCount: number;
+  availability: IEventAvailability;
+}
 
 export interface ListAdminEventsParams {
   search?: string;
@@ -90,6 +97,24 @@ export const adminApi = {
       `/attendance/events/${id}/live-attendance-token`
     );
     return response.data;
+  },
+
+  getAdminEventDetail: async (id: string): Promise<ApiResponse<AdminEventDetailResponse>> => {
+    const response = await apiClient.get<ApiResponse<AdminEventDetailResponse>>(
+      `/admin/events/${id}`
+    );
+    return response.data;
+  },
+
+  fetchReceiptBlobUrl: async (
+    registrationId: string
+  ): Promise<{ url: string; mimeType: string }> => {
+    const response = await apiClient.get(`/admin/registrations/${registrationId}/receipt`, {
+      responseType: 'blob',
+    });
+    const blob = response.data as Blob;
+    const url = URL.createObjectURL(blob);
+    return { url, mimeType: blob.type || 'image/png' };
   },
 };
 

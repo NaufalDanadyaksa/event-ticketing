@@ -51,6 +51,22 @@ export const registrationsApi = {
     const response = await apiClient.get<ApiResponse<MyTicketItem[]>>('/users/me/tickets');
     return response.data;
   },
+
+  uploadPaymentProof: async (
+    magicToken: string,
+    formData: FormData
+  ): Promise<ApiResponse<IRegistration>> => {
+    const response = await apiClient.post<ApiResponse<IRegistration>>(
+      `/tickets/view/${magicToken}/payment-proof`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return response.data;
+  },
 };
 
 export default registrationsApi;

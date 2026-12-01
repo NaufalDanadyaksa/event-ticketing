@@ -15,7 +15,7 @@ import {
   UserCheck,
   Check,
 } from 'lucide-react';
-import { adminApi, eventsApi } from '@/services/api';
+import { adminApi } from '@/services/api';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -72,7 +72,7 @@ export const EventFormPage: React.FC = () => {
       const loadEvent = async () => {
         try {
           setPageLoading(true);
-          const res = await eventsApi.getEventBySlug(id);
+          const res = await adminApi.getAdminEventDetail(id);
           if (res.success && res.data?.event) {
             const ev = res.data.event;
             setTitle(ev.title);

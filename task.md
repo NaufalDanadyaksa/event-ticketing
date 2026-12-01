@@ -1,8 +1,9 @@
 # Task Breakdown — Event Ticketing & Dynamic Attendance System
 
-**Status Keseluruhan**: ⏳ Menunggu Perintah Eksekusi dari Pengguna  
+**Status Keseluruhan**: ⏳ Menunggu Perintah Eksekusi Pengguna (Phase 7)  
 **Tanggal Dibuat**: 2026-11-18  
-**Total Fase**: 6 Fase  
+**Terakhir Diperbarui**: 2026-12-01  
+**Total Fase**: 7 Fase (Phase 0 – Phase 6.1 Selesai; Phase 7 Menunggu Eksekusi)  
 
 > [!IMPORTANT]
 > **Execution Freeze**: Semua item di bawah ini hanya boleh dikerjakan setelah pengguna memberikan perintah eksplisit untuk memulai eksekusi (misal: "eksekusi", "mulai coding", "proceed").
@@ -1015,53 +1016,258 @@
 
 ### 6.1.D Backend Delivery Mechanism (Controllers, Routes, Middlewares)
 
-- [ ] **6.1.11** Perbarui `apps/backend/src/middlewares/authMiddleware.ts`:
+- [x] **6.1.11** Perbarui `apps/backend/src/middlewares/authMiddleware.ts`:
   - Gunakan `getJwtConfig()` agar 100% konsisten dengan `LoginUserUseCase` & `RegisterUserUseCase`
-- [ ] **6.1.12** Perbarui `apps/backend/src/middlewares/uploadMiddleware.ts`:
+- [x] **6.1.12** Perbarui `apps/backend/src/middlewares/uploadMiddleware.ts`:
   - Tambahkan validasi ketat whitelist ekstensi file (`.jpg`, `.jpeg`, `.png`, `.pdf`)
   - Tambahkan verifikasi *magic bytes* file yang diunggah (JPEG `FF D8 FF`, PNG `89 50 4E 47`, PDF `%PDF-`) setelah upload dan hapus file otomatis bila isi biner tidak sesuai (mencegah Stored XSS `.html`/`.svg` spoofing)
-- [ ] **6.1.13** Perbarui `apps/backend/src/index.ts`:
+- [x] **6.1.13** Perbarui `apps/backend/src/index.ts`:
   - Batasi `express.static` hanya untuk `/uploads/banners` dengan header `X-Content-Type-Options: nosniff`
   - Hapus ekspos publik atas `/uploads/receipts`
-- [ ] **6.1.14** Perbarui `apps/backend/src/controllers/AdminRegistrationController.ts` & `admin.routes.ts`:
+- [x] **6.1.14** Perbarui `apps/backend/src/controllers/AdminRegistrationController.ts` & `admin.routes.ts`:
   - Di `listRegistrations`: lakukan batch lookup `eventRepository.findByIds()` dan sertakan `eventTitle` sesuai kontrak `IRegistrationListItem`
   - Tambah endpoint `GET /api/admin/registrations/:id/receipt` `[authMiddleware, roleGuard(Role.ADMIN)]` untuk mengirim file bukti transfer dengan `X-Content-Type-Options: nosniff`
-- [ ] **6.1.15** Perbarui `apps/backend/src/controllers/RegistrationController.ts` & `registration.routes.ts`:
+- [x] **6.1.15** Perbarui `apps/backend/src/controllers/RegistrationController.ts` & `registration.routes.ts`:
   - Validasi input `name`, `email`, `phone` dengan `AttendeeRegisterSchema` untuk user login maupun guest
   - Tambah endpoint `POST /api/tickets/view/:magicToken/payment-proof` `[uploadReceipt]` yang memanggil `UploadPaymentProofUseCase` (untuk peserta `WAITING_PAYMENT` atau `REJECTED`)
   - Tambah endpoint `GET /api/tickets/view/:magicToken/receipt` agar peserta pemilik magic link dapat melihat bukti bayarnya secara aman
-- [ ] **6.1.16** Perbarui `apps/backend/src/controllers/EventController.ts`:
+- [x] **6.1.16** Perbarui `apps/backend/src/controllers/EventController.ts`:
   - Pastikan `getEventDetail` hanya mengembalikan event yang sudah `isPublished`
 
 ### 6.1.E Frontend Presentation & State (`apps/frontend`)
 
-- [ ] **6.1.17** Perbarui `apps/frontend/src/services/api/registrations.api.ts` & `admin.api.ts`:
+- [x] **6.1.17** Perbarui `apps/frontend/src/services/api/registrations.api.ts` & `admin.api.ts`:
   - Tambah `uploadPaymentProof(magicToken, formData)` di `registrations.api.ts`
   - Tambah helper URL / fetch terautentikasi untuk preview receipt admin di `admin.api.ts`
-- [ ] **6.1.18** Perbarui `apps/frontend/src/pages/admin/PaymentReviewPage.tsx`:
+- [x] **6.1.18** Perbarui `apps/frontend/src/pages/admin/PaymentReviewPage.tsx`:
   - Perbarui state `ticketCode` dari `res.data?.ticketCode` saat `handleApprove` sukses agar kode tiket langsung tampil tanpa refresh
   - Muat preview bukti bayar melalui endpoint terautentikasi `/api/admin/registrations/:id/receipt` (Blob URL dengan Bearer token)
-- [ ] **6.1.19** Perbarui `apps/frontend/src/pages/attendee/DigitalTicketPage.tsx`:
+- [x] **6.1.19** Perbarui `apps/frontend/src/pages/attendee/DigitalTicketPage.tsx`:
   - Tampilkan form unggah bukti bayar susulan/ulang apabila status pendaftaran `WAITING_PAYMENT` atau `REJECTED` (memanggil `uploadPaymentProof`)
-- [ ] **6.1.20** Perbarui `apps/frontend/src/pages/admin/EventFormPage.tsx`:
+- [x] **6.1.20** Perbarui `apps/frontend/src/pages/admin/EventFormPage.tsx`:
   - Pastikan preview & mode edit mengambil data event via endpoint admin (bukan endpoint publik yang memblokir event draft)
 
 ### 6.1.F Integration, Testing & Verification
 
-- [ ] **6.1.21** Jalankan `npm run type-check` dan `npm run build` di root monorepo (0 error)
-- [ ] **6.1.22** Jalankan skrip verifikasi integrasi & keamanan baru:
+- [x] **6.1.21** Jalankan `npm run type-check` dan `npm run build` di root monorepo (0 error)
+- [x] **6.1.22** Jalankan skrip verifikasi integrasi & keamanan baru:
   - Test *race condition* 5 request paralel pada event kuota 1 (tepat 1 berhasil, 4 gagal)
   - Test `/uploads/receipts/*` tidak bisa diakses publik tanpa auth, dan `/api/admin/registrations/:id/receipt` hanya bisa diakses `ADMIN`
   - Test upload file `.html` spoofed sebagai `image/png` ditolak `400`
   - Test draft event ditolak pada endpoint publik & pendaftaran
   - Test `GET /api/admin/registrations` mengembalikan `eventTitle`
   - Test upload bukti susulan via magic token berhasil mengubah status ke `PAYMENT_SUBMITTED`
+[SELESAI & TERVERIFIKASI]
 
 ---
 
-## Ringkasan File yang Akan Dibuat/Dimodifikasi
+## Phase 7: Revisi & Fitur Baru (Laporan & Export Peserta, Event Start Gate, Master Data User, & Opsi Input Link)
 
-| Phase | File Baru | Estimasi |
+> Tujuan: Mengimplementasikan 4 permintaan revisi: (1) Laporan & Export CSV peserta (pendaftar, check-in, absen) untuk Admin, (2) Kewajiban Admin memulai event (`isStarted`) sebelum peserta dapat check-in dan absensi beserta alert 1 jam sebelum acara dimulai, (3) Master Data User (CRUD Admin/Staff/User), dan (4) Opsi input link (tautan acara `eventLink` serta pilihan link URL pada banner event).
+
+### Phase 7.1: Shared Models, Schemas & Types (`packages/shared`)
+
+- [ ] **7.1.1** Perbarui `packages/shared/src/types/event.types.ts`:
+  - Tambahkan field `eventLink?: string | null;`, `isStarted: boolean;`, `startedAt?: Date | string | null;`, `endedAt?: Date | string | null;` pada interface `IEvent` dan `IEventListItem`
+- [ ] **7.1.2** Perbarui `packages/shared/src/types/registration.types.ts`:
+  - Tambahkan interface `IRegistrationStats`:
+    ```typescript
+    export interface IRegistrationStats {
+      total: number;
+      confirmed: number;
+      waitingPayment: number;
+      paymentSubmitted: number;
+      rejected: number;
+      cancelled: number;
+      checkedIn: number;
+      notCheckedIn: number;
+      attended: number;
+      absent: number;
+    }
+    ```
+- [ ] **7.1.3** Perbarui `packages/shared/src/types/user.types.ts`:
+  - Tambahkan interface `IUserStats`: `{ total: number; admin: number; staff: number; user: number }`
+  - Tambahkan interface `IAdminUserListResponse`: `{ users: IUser[]; total: number; page: number; limit: number; stats: IUserStats }`
+- [ ] **7.1.4** Perbarui `packages/shared/src/validations/event.schema.ts`:
+  - Buat validator helper URL aman (`http://` atau `https://` saja, menolak `javascript:`/`data:` XSS) dan preprocessor empty-string ke `null`
+  - Tambahkan field opsional `eventLink` ke `CreateEventSchema` dan `UpdateEventSchema`
+  - Perbarui validasi `bannerUrl` agar menerima path internal `/uploads/...`, URL eksternal `http(s)://...`, atau `null` (saat banner dihapus)
+- [ ] **7.1.5** Perbarui `packages/shared/src/validations/registration.schema.ts`:
+  - Tambahkan `ParticipantFilterSchema` untuk memvalidasi query filter laporan & export peserta (`eventId?`, `status?`, `checkInStatus?`, `attendanceStatus?`, `search?`, `page?`, `limit?`)
+- [ ] **7.1.6** Buat `packages/shared/src/validations/user.schema.ts` dan re-export di `packages/shared/src/validations/index.ts` serta `packages/shared/src/index.ts`:
+  - `AdminCreateUserSchema`: `name` (min 2, max 100), `email` (email valid), `password` (min 8, minimal 1 huruf besar & 1 angka), `phone` (optional/nullable), `role` (`z.nativeEnum(Role)`)
+  - `AdminUpdateUserSchema`: `name?`, `email?`, `phone?`, `role?`, dan `password?` (opsional; jika tidak kosong maka wajib memenuhi aturan kekuatan password)
+- [ ] **7.1.7** Build & verifikasi `packages/shared`:
+  - Jalankan `npm run type-check -w packages/shared` dan `npm run build -w packages/shared`
+
+### Phase 7.2: Database Schema & Migration (Prisma MySQL)
+
+- [ ] **7.2.1** Perbarui `apps/backend/prisma/schema.prisma` pada model `Event`:
+  - Tambahkan `eventLink String? @db.VarChar(500)`
+  - Tambahkan `isStarted Boolean @default(false)`
+  - Tambahkan `startedAt DateTime?`
+  - Tambahkan `endedAt DateTime?`
+- [ ] **7.2.2** Jalankan migrasi Prisma & generate client:
+  - Jalankan `cd apps/backend && npx prisma migrate dev --name add_event_start_lifecycle_and_link`
+  - Jalankan `cd apps/backend && npx prisma generate`
+- [ ] **7.2.3** Verifikasi struktur tabel `events` di MySQL memiliki kolom `eventLink`, `isStarted`, `startedAt`, dan `endedAt`
+
+### Phase 7.3: Backend Domain & Application Layer (`apps/backend/src`)
+
+#### 7.3.A Domain Entities & Domain Errors
+- [ ] **7.3.1** Perbarui `apps/backend/src/domain/errors/DomainErrors.ts`:
+  - Tambahkan `EventNotStartedError` (`statusCode = 400`)
+  - Tambahkan `EventAlreadyEndedError` (`statusCode = 400`)
+  - Tambahkan `EventNotPublishedError` (`statusCode = 400`)
+  - Tambahkan `CannotDeleteSelfError` (`statusCode = 400`)
+  - Tambahkan `UserHasRelatedDataError` (`statusCode = 400`)
+- [ ] **7.3.2** Perbarui `apps/backend/src/domain/entities/Event.ts`:
+  - Tambahkan properti `eventLink: string | null`, `isStarted: boolean`, `startedAt: Date | null`, `endedAt: Date | null` pada `EventProps`, `PublicEventJSON`, constructor, dan `toPublicJSON()`
+  - Tambahkan method bisnis murni:
+    - `start(at: Date = new Date()): void` (validasi `isPublished`, validasi `endedAt === null`, set `isStarted = true`, `startedAt = at`)
+    - `end(at: Date = new Date()): void` (set `isStarted = false`, `endedAt = at`)
+    - `isOpenForCheckInAndAttendance(): { allowed: boolean; reason?: 'NOT_PUBLISHED' | 'NOT_STARTED' | 'ENDED' }`
+- [ ] **7.3.3** Perbarui `apps/backend/src/domain/entities/User.ts`:
+  - Ubah visibilitas agar `email` dan `passwordHash` dapat diperbarui secara terkontrol melalui method `updateByAdmin(data: { name?: string; email?: string; phone?: string | null; role?: Role; passwordHash?: string })`
+
+#### 7.3.B Repository Interfaces & Concrete Prisma Repositories
+- [ ] **7.3.4** Perbarui `apps/backend/src/repositories/PrismaEventRepository.ts`:
+  - Map kolom `eventLink`, `isStarted`, `startedAt`, dan `endedAt` pada `toDomain()`, `create()`, dan `update()`
+- [ ] **7.3.5** Perbarui `apps/backend/src/domain/repositories/IRegistrationRepository.ts` & `PrismaRegistrationRepository.ts`:
+  - Perbarui `findAllByEvent` (atau tambah dukungan filter `checkInStatus` & `attendanceStatus`) untuk mendukung filtering lengkap pendaftar, check-in, dan absensi
+  - Tambahkan method `getStats(filters: { eventId?: string; search?: string }): Promise<IRegistrationStats>` menggunakan agregasi Prisma (`groupBy` / `count`)
+- [ ] **7.3.6** Perbarui `apps/backend/src/domain/repositories/IUserRepository.ts` & `PrismaUserRepository.ts`:
+  - Tambahkan kontrak & implementasi:
+    - `findAll(filters?: { search?: string; role?: Role; skip?: number; take?: number }): Promise<{ users: User[]; total: number }>`
+    - `countByRole(): Promise<{ total: number; admin: number; staff: number; user: number }>`
+    - `hasCreatedEvents(userId: string): Promise<boolean>`
+    - `delete(id: string): Promise<void>`
+  - Perbarui `PrismaUserRepository.update(user)` agar turut menyimpan pembaruan kolom `email`
+
+#### 7.3.C Application Use Cases
+- [ ] **7.3.7** Perbarui Use Cases Event (`apps/backend/src/use-cases/events/`):
+  - `CreateEventUseCase.ts`: Terima dan simpan `eventLink`, inisialisasi `isStarted: false`, `startedAt: null`, `endedAt: null`
+  - `UpdateEventUseCase.ts`: Dukungan update `eventLink` (termasuk reset ke `null`) serta reset `bannerUrl` ke `null` bila dikosongkan
+  - `ListEventsUseCase.ts`: Sertakan `eventLink`, `isStarted`, `startedAt`, dan `endedAt` pada `EventListItemOutput`
+- [ ] **7.3.8** Buat `apps/backend/src/use-cases/events/StartEventUseCase.ts` & `EndEventUseCase.ts`:
+  - `StartEventUseCase`: Cek event exist (`EventNotFoundError`), cek `isPublished` (`EventNotPublishedError`), cek belum berakhir (`EventAlreadyEndedError`), panggil `event.start()`, simpan & kembalikan `event.toPublicJSON()`
+  - `EndEventUseCase`: Cek event exist, validasi event pernah dimulai (`startedAt !== null` / `isStarted`), panggil `event.end()`, simpan & kembalikan `event.toPublicJSON()`
+- [ ] **7.3.9** Perbarui `apps/backend/src/use-cases/staff/VerifyGateCheckInUseCase.ts`:
+  - Jadikan `eventRepository` wajib pada constructor
+  - Ambil data `event` berdasarkan `registration.eventId`, lempar `EventNotFoundError` jika tidak ada
+  - Panggil `event.isOpenForCheckInAndAttendance()`:
+    - Jika `NOT_STARTED` → lempar `EventNotStartedError` (`"Event \"<title>\" belum dimulai oleh Admin. Check-in hanya dapat dilakukan setelah event dimulai."`)
+    - Jika `ENDED` → lempar `EventAlreadyEndedError` (`"Event \"<title>\" telah berakhir. Check-in gerbang sudah ditutup."`)
+    - Jika `NOT_PUBLISHED` → lempar `EventNotPublishedError`
+- [ ] **7.3.10** Perbarui `apps/backend/src/use-cases/attendance/VerifyDynamicAttendanceUseCase.ts`:
+  - Setelah cek `event.isPublished` dan `event.attendanceEnabled`, panggil `event.isOpenForCheckInAndAttendance()`:
+    - Jika `NOT_STARTED` → lempar `EventNotStartedError` (`"Event \"<title>\" belum dimulai oleh Admin. Absensi hanya dapat dilakukan setelah event dimulai."`)
+    - Jika `ENDED` → lempar `EventAlreadyEndedError` (`"Event \"<title>\" telah diakhiri oleh Admin. Sesi absensi sudah ditutup."`)
+- [ ] **7.3.11** Buat Use Cases Laporan & Export Peserta (`apps/backend/src/use-cases/registrations/`):
+  - `GetParticipantStatsUseCase.ts`: Memanggil `registrationRepository.getStats({ eventId, search })` dan mengembalikan `IRegistrationStats`
+  - `ExportParticipantsCsvUseCase.ts`: Mengambil seluruh registrasi sesuai filter (`eventId`, `status`, `checkInStatus`, `attendanceStatus`, `search`), melakukan batch lookup `eventRepository.findByIds()`, menyusun baris CSV dengan UTF-8 BOM (`\uFEFF`), dan menerapkan helper sanitasi anti *CSV Formula Injection* (prefix `'` untuk sel berawalan `=`, `+`, `-`, `@`, `\t`, `\r`)
+- [ ] **7.3.12** Buat Use Cases Master Data User (`apps/backend/src/use-cases/users/`):
+  - `ListUsersUseCase.ts`: Ambil list user terpaginasi + filter `search`/`role` + ringkasan `countByRole()`
+  - `GetUserDetailUseCase.ts`: Ambil detail user by ID (`UserNotFoundError` jika tidak ada)
+  - `CreateUserUseCase.ts`: Validasi email unik (`DuplicateEmailError`), hash password dengan bcrypt, simpan user baru
+  - `UpdateUserUseCase.ts`: Cek user exist, cek email unik bila berubah (`DuplicateEmailError`), cegah admin menurunkan role dirinya sendiri (`ForbiddenError`), hash password baru bila diisi, simpan
+  - `DeleteUserUseCase.ts`: Cek user exist, larang hapus akun sendiri (`CannotDeleteSelfError`), cek `hasCreatedEvents(id)` (`UserHasRelatedDataError`), hapus user
+- [ ] **7.3.13** Ekspor seluruh use case baru di `apps/backend/src/use-cases/events/index.ts`, `registrations/index.ts`, `users/index.ts`, dan `use-cases/index.ts`
+
+### Phase 7.4: Backend Delivery Mechanism (Controllers, Routes, Middlewares)
+
+- [ ] **7.4.1** Perbarui `apps/backend/src/controllers/AdminEventController.ts`:
+  - Perbarui `listAllEvents`: gunakan `findAllWithCount` dan kembalikan `{ ...event.toPublicJSON(), registeredCount }` sehingga `isStarted`, `startedAt`, `endedAt`, `eventLink`, dan `registeredCount` tersedia untuk frontend
+  - Perbarui `createEvent` dan `updateEvent`: teruskan `eventLink` ke Use Case dan tangani `bannerUrl` link maupun penghapusan banner (`null`) dengan benar
+  - Tambahkan method `startEvent` (`PATCH /api/admin/events/:id/start`) dan `endEvent` (`PATCH /api/admin/events/:id/end`)
+- [ ] **7.4.2** Perbarui `apps/backend/src/controllers/AdminRegistrationController.ts`:
+  - Perbarui `listRegistrations`: terima query params `checkInStatus` dan `attendanceStatus` (validasi dengan `ParticipantFilterSchema`), naikkan batas `limit` maksimal (mis. hingga `5000`) untuk kebutuhan tampilan laporan
+  - Tambahkan method `getStats`: panggil `GetParticipantStatsUseCase`
+  - Tambahkan method `exportCsv`: panggil `ExportParticipantsCsvUseCase`, set header `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="data-peserta-<timestamp>.csv"`, `X-Content-Type-Options: nosniff`
+- [ ] **7.4.3** Buat `apps/backend/src/controllers/AdminUserController.ts` dan ekspor di `controllers/index.ts`:
+  - `listUsers(req, res, next)`
+  - `getUserDetail(req, res, next)`
+  - `createUser(req, res, next)` (validasi `AdminCreateUserSchema`)
+  - `updateUser(req, res, next)` (validasi `AdminUpdateUserSchema`, kirim `currentAdminId = req.user.userId`)
+  - `deleteUser(req, res, next)` (kirim `currentAdminId = req.user.userId`)
+- [ ] **7.4.4** Perbarui `apps/backend/src/routes/admin.routes.ts`:
+  - Tambahkan `PATCH /events/:id/start` dan `PATCH /events/:id/end`
+  - Tambahkan `GET /registrations/stats` dan `GET /registrations/export` **sebelum** route `GET /registrations/:id`
+  - Tambahkan CRUD routes Master Data User:
+    - `GET /users`
+    - `GET /users/:id`
+    - `POST /users`
+    - `PUT /users/:id`
+    - `DELETE /users/:id`
+
+### Phase 7.5: Frontend Presentation & State (`apps/frontend/src`)
+
+> Wajib mematuhi Design System (`design-system.css`) dan menggunakan `lucide-react` untuk semua icon (dilarang keras emoji).
+
+- [ ] **7.5.1** Perbarui `apps/frontend/src/services/api/admin.api.ts`:
+  - Perbarui `ListRegistrationsParams` dengan `checkInStatus?` dan `attendanceStatus?`
+  - Tambahkan `startEvent(id)`, `endEvent(id)`
+  - Tambahkan `getRegistrationStats(params)` dan `exportParticipantsCsv(params)` (trigger download Blob `.csv`)
+  - Tambahkan `listUsers(params)`, `getUserDetail(id)`, `createUser(data)`, `updateUser(id, data)`, `deleteUser(id)`
+- [ ] **7.5.2** Perbarui `apps/frontend/src/layouts/AdminLayout.tsx`:
+  - Tambahkan item sidebar **"Data & Laporan Peserta"** (`/admin/participants`, icon `Users`)
+  - Tambahkan item sidebar **"Master Data User"** (`/admin/users`, icon `UserCog`)
+- [ ] **7.5.3** Perbarui `apps/frontend/src/pages/admin/EventListPage.tsx`:
+  - Tambahkan state timer `now` (update tiap 30 detik) untuk evaluasi otomatis alert 1 jam sebelum event dimulai
+  - Tampilkan **Alert Banner Peringatan** (`AlertTriangle` / `BellRing` dari `lucide-react`) untuk setiap event `isPublished && !isStarted && !endedAt` yang berada dalam rentang `<= 1 jam sebelum eventStartDate` hingga `eventEndDate`, lengkap dengan informasi sisa waktu (atau keterangan sudah melewati jam mulai) dan tombol langsung **"Mulai Event"**
+  - Tambahkan kolom/badge status pelaksanaan (`Belum Dimulai`, `Sedang Berlangsung`, `Selesai`)
+  - Tambahkan tombol aksi **"Mulai Event"** (`Play` icon) dan **"Akhiri Event"** (`Square` icon) dengan modal konfirmasi
+  - Tambahkan tombol shortcut **"Data Peserta"** (`Users` icon) menuju `/admin/participants?eventId=<id>`
+- [ ] **7.5.4** Perbarui `apps/frontend/src/pages/admin/EventFormPage.tsx`:
+  - Pada kartu **Banner Event**: tambahkan selector mode **"Upload Gambar"** vs **"Input Link URL"** (`Upload` vs `Link2` icon `lucide-react`), input teks URL gambar dengan validasi `http(s)://`, live preview gambar dari URL, dan tombol hapus banner
+  - Pada kartu **Informasi Dasar**: tambahkan input opsional **"Link Terkait Event (Opsional)"** (`eventLink`, icon `Link2`) untuk link Zoom/Google Meet, Google Maps, grup peserta, atau website acara beserta validasi URL sisi klien; kirim `eventLink` dan `bannerUrl` dengan benar saat submit `FormData`
+- [ ] **7.5.5** Perbarui `apps/frontend/src/pages/admin/VenuePresenterPage.tsx`:
+  - Ganti pemanggilan `eventsApi.getEventBySlug(id)` dengan `adminApi.getAdminEventDetail(id)` agar draft event dan status `isStarted` terbaca akurat
+  - Jika `!event.isStarted`, tampilkan banner peringatan **"Event Belum Dimulai"** dan tombol **"Mulai Event Sekarang"** langsung di bar atas layar presenter
+- [ ] **7.5.6** Buat halaman `apps/frontend/src/pages/admin/ParticipantReportPage.tsx`:
+  - Summary cards: Total Pendaftar, Terkonfirmasi, Sudah Check-In, Sudah Absen (Hadir)
+  - Filter dropdown Event (mendukung query param `?eventId=`), Search input, Tab kategori (`Semua Pendaftar`, `Sudah Check-In`, `Belum Check-In`, `Sudah Absen`, `Belum Absen`), dan dropdown Filter Status Pendaftaran
+  - Tabel lengkap peserta (Nama, Email, No. HP, Event, Kode Tiket, Status Tiket, Status & Waktu Check-In, Status & Waktu Absensi, Tanggal Daftar)
+  - Tombol **"Export CSV / Excel"** (`Download` icon `lucide-react`) untuk mengunduh laporan sesuai filter aktif
+- [ ] **7.5.7** Buat halaman `apps/frontend/src/pages/admin/UserManagementPage.tsx`:
+  - Summary cards: Total User, Admin, Staff, Peserta/User
+  - Tab filter Role (`Semua`, `ADMIN`, `STAFF`, `USER`), Search bar (nama/email/telepon), dan tombol **"Tambah User Baru"** (`UserPlus` icon)
+  - Tabel daftar user dengan badge Role, info kontak, tanggal dibuat, dan tombol Edit / Hapus
+  - Modal Tambah / Edit User dengan validasi input, pilihan Role, dan toggle show/hide password (`Eye`/`EyeOff`)
+  - Modal Konfirmasi Hapus User (mencegah penghapusan akun admin yang sedang aktif login)
+- [ ] **7.5.8** Perbarui `apps/frontend/src/pages/public/EventDetailPage.tsx`:
+  - Jika `event.eventLink` tersedia, tampilkan kartu/tombol **"Buka Tautan Acara"** (`ExternalLink` & `Link2` icon `lucide-react`) dengan `target="_blank" rel="noopener noreferrer"`
+- [ ] **7.5.9** Perbarui `apps/frontend/src/pages/attendee/DigitalTicketPage.tsx`:
+  - Jika `!event.isStarted && !event.endedAt`, tampilkan banner pemberitahuan bahwa event belum dimulai oleh Admin dan nonaktifkan tombol **"Pindai QR Absensi Layar"**
+  - Jika `event.endedAt`, tampilkan status event telah berakhir dan nonaktifkan tombol absensi
+  - Tampilkan tautan `event.eventLink` jika tersedia pada halaman detail tiket
+- [ ] **7.5.10** Perbarui `apps/frontend/src/App.tsx`:
+  - Daftarkan route `/admin/participants` → `<ParticipantReportPage />` dan `/admin/users` → `<UserManagementPage />` di dalam `AdminLayout`
+
+### Phase 7.6: Integration, Testing & Verification
+
+- [ ] **7.6.1** Verifikasi TypeScript & Build seluruh monorepo:
+  - `npm run type-check -w packages/shared` (0 error)
+  - `npm run build -w packages/shared` (sukses)
+  - `npm run type-check -w apps/backend` (0 error)
+  - `npm run type-check -w apps/frontend` (0 error)
+  - `npm run build -w apps/frontend` (build produksi sukses)
+- [ ] **7.6.2** Pengujian Integrasi Backend (terhadap MySQL):
+  - Uji `POST /api/staff/check-in` & `POST /api/attendance/verify` saat event `isStarted = false` → ditolak `400 EventNotStartedError`
+  - Uji `PATCH /api/admin/events/:id/start` → sukses (`isStarted = true`), kemudian check-in & absensi berhasil (`200`)
+  - Uji `PATCH /api/admin/events/:id/end` → check-in & absensi kembali ditolak (`400 EventAlreadyEndedError`)
+  - Uji `GET /api/admin/registrations` filter `checkInStatus` & `attendanceStatus`, `GET /api/admin/registrations/stats`, dan `GET /api/admin/registrations/export` (cek UTF-8 BOM CSV & sanitasi formula injection `=SUM(...)`)
+  - Uji CRUD `GET/POST/PUT/DELETE /api/admin/users` termasuk pencegahan hapus diri sendiri, pencegahan ubah role diri sendiri, dan pencegahan hapus user yang memiliki event
+  - Uji create/update event dengan `eventLink` valid (`https://...`), `bannerUrl` berupa link eksternal, dan penolakan URL berbahaya (`javascript:alert(1)`)
+- [ ] **7.6.3** Verifikasi UI & Standar Kode:
+  - Pastikan tidak ada emoji di seluruh kode komponen baru/terubah (`lucide-react` 100%)
+  - Verifikasi alert 1 jam sebelum event dimulai tampil di `EventListPage`, tombol Mulai/Akhiri Event berfungsi, halaman Data & Laporan Peserta + Export CSV berfungsi, halaman Master Data User berfungsi, dan input link pada `EventFormPage` berjalan mulus
+
+---
+
+## Ringkasan File yang Akan Dibuat/Dimodifikasi (Keseluruhan)
+
+| Phase | File Baru / Diperbarui | Estimasi |
 |:---|:---|:---|
 | Phase 0 | 5 file (config root) | ~30 menit |
 | Phase 1 | ~12 file (shared package) | ~1 jam |
@@ -1069,5 +1275,6 @@
 | Phase 3 | ~35 file (domain + use cases + services) | ~4 jam |
 | Phase 4 | ~18 file (controllers + routes + middlewares) | ~3 jam |
 | Phase 5 | ~40 file (pages + components + hooks) | ~6 jam |
-| Phase 6 | Testing & verifikasi | ~2 jam |
-| **Total** | **~112 file** | **~17 jam** |
+| Phase 6 – 6.1 | Testing, security hardening & bug fixes | ~3 jam |
+| Phase 7 | ~30 file (export peserta, start gate, master user, opsi link) | ~4 jam |
+| **Total** | **~142 file** | **~22 jam** |

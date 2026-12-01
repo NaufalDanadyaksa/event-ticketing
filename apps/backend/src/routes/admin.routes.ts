@@ -11,6 +11,7 @@ router.use(authMiddleware, roleGuard(Role.ADMIN));
 
 // Event management
 router.get('/events', AdminEventController.listAllEvents);
+router.get('/events/:id', AdminEventController.getEventDetail);
 router.post('/events', uploadBanner, AdminEventController.createEvent);
 router.put('/events/:id', uploadBanner, AdminEventController.updateEvent);
 router.patch('/events/:id/publish', AdminEventController.togglePublish);
@@ -18,6 +19,7 @@ router.patch('/events/:id/publish', AdminEventController.togglePublish);
 // Registration & payment review
 router.get('/registrations', AdminRegistrationController.listRegistrations);
 router.get('/registrations/:id', AdminRegistrationController.getRegistrationDetail);
+router.get('/registrations/:id/receipt', AdminRegistrationController.getReceipt);
 router.patch('/registrations/:id/review', AdminRegistrationController.reviewPayment);
 
 export default router;

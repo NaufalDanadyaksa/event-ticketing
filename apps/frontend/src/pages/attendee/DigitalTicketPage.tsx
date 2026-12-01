@@ -13,6 +13,7 @@ import {
   RefreshCw,
   XCircle,
   ScanLine,
+  Upload,
 } from 'lucide-react';
 import {
   RegistrationStatus,
@@ -44,6 +45,12 @@ export const DigitalTicketPage: React.FC = () => {
     success: boolean;
     message: string;
   } | null>(null);
+
+  // Payment proof upload state (WAITING_PAYMENT / REJECTED)
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [isUploadingProof, setIsUploadingProof] = useState(false);
+  const [proofError, setProofError] = useState<string | null>(null);
+  const [proofSuccess, setProofSuccess] = useState<string | null>(null);
 
   const fetchTicket = async () => {
     if (!magicToken) return;
@@ -120,6 +127,32 @@ export const DigitalTicketPage: React.FC = () => {
     window.print();
   };
 
+  const handleUploadProof = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!magicToken || !proofFile) {
+      setProofError('Pilih file bukti transfer terlebih dahulu.');
+      return;
+    }
+
+    setIsUploadingProof(true);
+    setProofError(null);
+    setProofSuccess(null);
+    try {
+      const formData = new FormData();
+      formData.append('paymentProof', proofFile);
+      await registrationsApi.uploadPaymentProof(magicToken, formData);
+      setProofFile(null);
+      setProofSuccess('Bukti pembayaran berhasil diunggah. Menunggu verifikasi Admin.');
+      await fetchTicket();
+    } catch (err: any) {
+      setProofError(
+        err.response?.data?.message || 'Gagal mengunggah bukti pembayaran. Coba lagi.'
+      );
+    } finally {
+      setIsUploadingProof(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
@@ -152,6 +185,9 @@ export const DigitalTicketPage: React.FC = () => {
   const isConfirmed = registration.status === RegistrationStatus.CONFIRMED;
   const isCheckedIn = registration.checkInStatus === CheckInStatus.CHECKED_IN;
   const isAttended = registration.attendanceStatus === AttendanceStatus.ATTENDED;
+  const needsPaymentProof =
+    registration.status === RegistrationStatus.WAITING_PAYMENT ||
+    registration.status === RegistrationStatus.REJECTED;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
@@ -206,6 +242,70 @@ export const DigitalTicketPage: React.FC = () => {
         attendanceEnabled={event.attendanceEnabled}
         onScanAttendance={handleOpenScanner}
       />
+
+      {/* Payment Proof Upload / Re-upload Form for WAITING_PAYMENT or REJECTED */}
+      {needsPaymentProof && (
+        <div className="bg-white/85 backdrop-blur-md border border-blue-200/70 rounded-3xl p-6 shadow-card space-y-4 print:hidden">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-2xl bg-blue-100 text-blue-600 shrink-0">
+              <Upload className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900">
+                {registration.status === RegistrationStatus.REJECTED
+                  ? 'Unggah Ulang Bukti Pembayaran'
+                  : 'Unggah Bukti Pembayaran'}
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {registration.status === RegistrationStatus.REJECTED
+                  ? 'Bukti pembayaran sebelumnya ditolak. Silakan unggah bukti transfer yang valid (JPEG, PNG, atau PDF maks. 5MB).'
+                  : 'Silakan selesaikan transfer dan unggah bukti pembayaran Anda agar tiket dapat diverifikasi oleh Admin.'}
+              </p>
+              {registration.status === RegistrationStatus.REJECTED && registration.rejectionReason && (
+                <div className="mt-2 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                  <strong>Alasan Penolakan:</strong> {registration.rejectionReason}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {proofError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{proofError}</span>
+            </div>
+          )}
+
+          {proofSuccess && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 shrink-0" />
+              <span>{proofSuccess}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleUploadProof} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+              onChange={(e) => {
+                setProofFile(e.target.files?.[0] || null);
+                setProofError(null);
+              }}
+              className="flex-1 text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-blue-200/70 rounded-2xl p-1.5 bg-white"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              isLoading={isUploadingProof}
+              disabled={!proofFile || isUploadingProof}
+              leftIcon={<Upload className="w-4 h-4" />}
+            >
+              Kirim Bukti Transfer
+            </Button>
+          </form>
+        </div>
+      )}
 
       {/* Action Sections Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 print:block">

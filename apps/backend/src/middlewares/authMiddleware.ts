@@ -2,6 +2,7 @@ import { RequestHandler } from 'express';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { Role } from 'shared';
 import { errorResponse } from '../utils/responseHelper';
+import { getJwtConfig } from '../infrastructure/config/jwt';
 
 interface AuthJwtPayload extends JwtPayload {
   userId?: string;
@@ -24,7 +25,7 @@ export const authMiddleware: RequestHandler = (req, res, next) => {
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'event_ticketing_jwt_secret_dev_key';
+    const { secret } = getJwtConfig();
     const decoded = jwt.verify(token, secret) as AuthJwtPayload;
 
     const userId = decoded.userId || decoded.id;
@@ -66,7 +67,7 @@ export const optionalAuthMiddleware: RequestHandler = (req, _res, next) => {
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'event_ticketing_jwt_secret_dev_key';
+    const { secret } = getJwtConfig();
     const decoded = jwt.verify(token, secret) as AuthJwtPayload;
 
     const userId = decoded.userId || decoded.id;

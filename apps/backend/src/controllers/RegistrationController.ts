@@ -1,10 +1,13 @@
+import path from 'path';
+import fs from 'fs';
 import { Request, Response, NextFunction } from 'express';
-import { GuestRegisterSchema } from 'shared';
+import { AttendeeRegisterSchema, RegistrationStatus } from 'shared';
 import { RegisterAttendeeUseCase, UploadPaymentProofUseCase } from '../use-cases';
 import { PrismaRegistrationRepository, PrismaEventRepository, PrismaUserRepository } from '../repositories';
 import { EmailService } from '../services';
-import { successResponse } from '../utils/responseHelper';
+import { successResponse, errorResponse } from '../utils/responseHelper';
 import { RegistrationNotFoundError, UnauthorizedError } from '../domain/errors';
+import { RECEIPTS_DIR } from '../middlewares/uploadMiddleware';
 
 export class RegistrationController {
   private static registrationRepository = new PrismaRegistrationRepository();
@@ -33,7 +36,7 @@ export class RegistrationController {
 
       if (loggedInUser) {
         userId = loggedInUser.userId;
-        if (!name || !email) {
+        if (!name || !email || !phone) {
           const user = await RegistrationController.userRepository.findById(userId);
           if (user) {
             name = name || user.name;
@@ -41,12 +44,12 @@ export class RegistrationController {
             phone = phone || user.phone || '';
           }
         }
-      } else {
-        const guestData = GuestRegisterSchema.parse(req.body);
-        name = guestData.name;
-        email = guestData.email;
-        phone = guestData.phone;
       }
+
+      const validatedAttendee = AttendeeRegisterSchema.parse({ name, email, phone });
+      name = validatedAttendee.name;
+      email = validatedAttendee.email;
+      phone = validatedAttendee.phone;
 
       let registration = await RegistrationController.registerAttendeeUseCase.execute({
         eventId,
@@ -112,9 +115,80 @@ export class RegistrationController {
     }
   };
 
+  public static uploadProofByMagicToken = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { magicToken } = req.params;
+      if (!req.file) {
+        errorResponse(res, 'File bukti pembayaran wajib diunggah', 400);
+        return;
+      }
+
+      const existing = await RegistrationController.registrationRepository.findByMagicToken(magicToken);
+      if (!existing) {
+        fs.unlink(req.file.path, () => {});
+        throw new RegistrationNotFoundError('Tiket tidak ditemukan');
+      }
+
+      if (
+        existing.status !== RegistrationStatus.WAITING_PAYMENT &&
+        existing.status !== RegistrationStatus.REJECTED
+      ) {
+        fs.unlink(req.file.path, () => {});
+        errorResponse(
+          res,
+          `Bukti pembayaran tidak dapat diunggah untuk status saat ini (${existing.status})`,
+          400
+        );
+        return;
+      }
+
+      const paymentProofPath = `/uploads/receipts/${req.file.filename}`;
+      const updated = await RegistrationController.uploadPaymentProofUseCase.execute({
+        registrationIdOrMagicToken: existing.id,
+        paymentProofUrl: paymentProofPath,
+      });
+
+      successResponse(res, updated, 'Bukti pembayaran berhasil diunggah', 200);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public static getReceiptByMagicToken = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { magicToken } = req.params;
+      const registration = await RegistrationController.registrationRepository.findByMagicToken(magicToken);
+      if (!registration || !registration.paymentProofUrl) {
+        throw new RegistrationNotFoundError('Bukti pembayaran tidak ditemukan');
+      }
+
+      const safeFilename = path.basename(registration.paymentProofUrl);
+      const filePath = path.join(RECEIPTS_DIR, safeFilename);
+      if (!fs.existsSync(filePath)) {
+        throw new RegistrationNotFoundError('File bukti pembayaran tidak ditemukan di server');
+      }
+
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Disposition', 'inline');
+      res.sendFile(filePath);
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public registerForEvent = RegistrationController.registerForEvent;
   public getTicketByMagicToken = RegistrationController.getTicketByMagicToken;
   public getMyTickets = RegistrationController.getMyTickets;
+  public uploadProofByMagicToken = RegistrationController.uploadProofByMagicToken;
+  public getReceiptByMagicToken = RegistrationController.getReceiptByMagicToken;
 }
 
 export const registrationController = new RegistrationController();

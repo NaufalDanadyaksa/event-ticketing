@@ -22,12 +22,20 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve static uploads
+// Serve static public uploads ONLY for event banners (receipts are protected behind auth)
 const ROOT_DIR = process.env.ROOT_DIR || path.resolve(process.cwd());
 const UPLOADS_DIR = process.env.UPLOADS_DIR || (fs.existsSync(path.join(ROOT_DIR, 'uploads')) ? path.join(ROOT_DIR, 'uploads') : path.resolve(process.cwd(), '../../uploads'));
+const BANNERS_DIR = path.join(UPLOADS_DIR, 'banners');
 fs.mkdirSync(path.join(UPLOADS_DIR, 'receipts'), { recursive: true });
-fs.mkdirSync(path.join(UPLOADS_DIR, 'banners'), { recursive: true });
-app.use('/uploads', express.static(UPLOADS_DIR));
+fs.mkdirSync(BANNERS_DIR, { recursive: true });
+app.use(
+  '/uploads/banners',
+  express.static(BANNERS_DIR, {
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  })
+);
 
 // Rate limiting on /api (100 req per 15 min)
 const apiLimiter = rateLimit({

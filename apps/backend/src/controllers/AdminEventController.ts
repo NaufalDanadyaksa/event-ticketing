@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { CreateEventSchema, UpdateEventSchema } from 'shared';
-import { CreateEventUseCase, UpdateEventUseCase } from '../use-cases';
+import { CreateEventUseCase, UpdateEventUseCase, GetEventDetailUseCase } from '../use-cases';
 import { PrismaEventRepository } from '../repositories';
 import { successResponse } from '../utils/responseHelper';
 import { EventNotFoundError, UnauthorizedError } from '../domain/errors';
@@ -9,6 +9,7 @@ export class AdminEventController {
   private static eventRepository = new PrismaEventRepository();
   private static createEventUseCase = new CreateEventUseCase(AdminEventController.eventRepository);
   private static updateEventUseCase = new UpdateEventUseCase(AdminEventController.eventRepository);
+  private static getEventDetailUseCase = new GetEventDetailUseCase(AdminEventController.eventRepository);
 
   public static createEvent = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -108,10 +109,21 @@ export class AdminEventController {
     }
   };
 
+  public static getEventDetail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const result = await AdminEventController.getEventDetailUseCase.execute(id, { allowDraft: true });
+      successResponse(res, result, 'Detail event berhasil diambil', 200);
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public createEvent = AdminEventController.createEvent;
   public updateEvent = AdminEventController.updateEvent;
   public listAllEvents = AdminEventController.listAllEvents;
   public togglePublish = AdminEventController.togglePublish;
+  public getEventDetail = AdminEventController.getEventDetail;
 }
 
 export const adminEventController = new AdminEventController();

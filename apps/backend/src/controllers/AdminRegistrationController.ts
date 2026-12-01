@@ -1,3 +1,5 @@
+import path from 'path';
+import fs from 'fs';
 import { Request, Response, NextFunction } from 'express';
 import { RegistrationStatus, ReviewPaymentSchema } from 'shared';
 import { ReviewPaymentUseCase } from '../use-cases';
@@ -5,6 +7,7 @@ import { PrismaRegistrationRepository, PrismaEventRepository } from '../reposito
 import { EmailService } from '../services';
 import { successResponse } from '../utils/responseHelper';
 import { RegistrationNotFoundError, UnauthorizedError } from '../domain/errors';
+import { RECEIPTS_DIR } from '../middlewares/uploadMiddleware';
 
 export class AdminRegistrationController {
   private static registrationRepository = new PrismaRegistrationRepository();
@@ -35,7 +38,16 @@ export class AdminRegistrationController {
         { skip, take, search }
       );
 
-      successResponse(res, registrations, 'Daftar pendaftaran berhasil diambil', 200);
+      const eventIds = [...new Set(registrations.map((r) => r.eventId))];
+      const events = await AdminRegistrationController.eventRepository.findByIds(eventIds);
+      const eventTitleMap = new Map(events.map((e) => [e.id, e.title]));
+
+      const enriched = registrations.map((reg) => ({
+        ...reg,
+        eventTitle: eventTitleMap.get(reg.eventId) || 'Event',
+      }));
+
+      successResponse(res, enriched, 'Daftar pendaftaran berhasil diambil', 200);
     } catch (err) {
       next(err);
     }
@@ -82,9 +94,32 @@ export class AdminRegistrationController {
     }
   };
 
+  public static getReceipt = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const registration = await AdminRegistrationController.registrationRepository.findById(id);
+      if (!registration || !registration.paymentProofUrl) {
+        throw new RegistrationNotFoundError('Bukti pembayaran tidak ditemukan');
+      }
+
+      const safeFilename = path.basename(registration.paymentProofUrl);
+      const filePath = path.join(RECEIPTS_DIR, safeFilename);
+      if (!fs.existsSync(filePath)) {
+        throw new RegistrationNotFoundError('File bukti pembayaran tidak ditemukan di server');
+      }
+
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Disposition', 'inline');
+      res.sendFile(filePath);
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public listRegistrations = AdminRegistrationController.listRegistrations;
   public reviewPayment = AdminRegistrationController.reviewPayment;
   public getRegistrationDetail = AdminRegistrationController.getRegistrationDetail;
+  public getReceipt = AdminRegistrationController.getReceipt;
 }
 
 export const adminRegistrationController = new AdminRegistrationController();

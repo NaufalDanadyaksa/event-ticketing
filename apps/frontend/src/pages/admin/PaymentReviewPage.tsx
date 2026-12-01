@@ -21,7 +21,6 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
-import { getImageUrl } from '@/utils/imageUrl';
 import { RegistrationStatus, type IRegistrationListItem } from 'shared';
 
 export const PaymentReviewPage: React.FC = () => {
@@ -32,6 +31,10 @@ export const PaymentReviewPage: React.FC = () => {
 
   // Preview Modal state
   const [previewItem, setPreviewItem] = useState<IRegistrationListItem | null>(null);
+  const [receiptBlobUrl, setReceiptBlobUrl] = useState<string | null>(null);
+  const [receiptMimeType, setReceiptMimeType] = useState<string>('image/png');
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
 
   // Reject Modal state
   const [rejectingItem, setRejectingItem] = useState<IRegistrationListItem | null>(null);
@@ -61,19 +64,70 @@ export const PaymentReviewPage: React.FC = () => {
     fetchRegistrations();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+
+    if (!previewItem || !previewItem.paymentProofUrl) {
+      setReceiptBlobUrl(null);
+      setReceiptError(null);
+      return;
+    }
+
+    const loadReceipt = async () => {
+      setReceiptLoading(true);
+      setReceiptError(null);
+      setReceiptBlobUrl(null);
+      try {
+        const result = await adminApi.fetchReceiptBlobUrl(previewItem.id);
+        objectUrl = result.url;
+        if (active) {
+          setReceiptBlobUrl(result.url);
+          setReceiptMimeType(result.mimeType);
+        } else {
+          URL.revokeObjectURL(result.url);
+        }
+      } catch {
+        if (active) {
+          setReceiptError('Gagal memuat file bukti pembayaran terproteksi.');
+        }
+      } finally {
+        if (active) {
+          setReceiptLoading(false);
+        }
+      }
+    };
+
+    loadReceipt();
+
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [previewItem]);
+
   const handleApprove = async (reg: IRegistrationListItem) => {
     try {
       setSubmittingId(reg.id);
       const res = await adminApi.reviewPayment(reg.id, { action: 'APPROVE' });
       if (res.success) {
+        const issuedTicketCode = res.data?.ticketCode ?? reg.ticketCode;
         setRegistrations((prev) =>
           prev.map((r) =>
-            r.id === reg.id ? { ...r, status: RegistrationStatus.CONFIRMED } : r
+            r.id === reg.id
+              ? {
+                  ...r,
+                  status: RegistrationStatus.CONFIRMED,
+                  ticketCode: issuedTicketCode,
+                }
+              : r
           )
         );
         setFeedback({
           type: 'success',
-          message: `Pembayaran ${reg.ticketCode ? `tiket ${reg.ticketCode}` : 'pendaftaran'} atas nama ${reg.name} berhasil disetujui!`,
+          message: `Pembayaran ${issuedTicketCode ? `tiket ${issuedTicketCode}` : 'pendaftaran'} atas nama ${reg.name} berhasil disetujui!`,
         });
         if (previewItem?.id === reg.id) {
           setPreviewItem(null);
@@ -319,25 +373,16 @@ export const PaymentReviewPage: React.FC = () => {
                         </div>
                       </td>
 
-                      {/* Payment Proof Thumbnail */}
+                      {/* Payment Proof Button */}
                       <td className="py-4 px-4">
                         {reg.paymentProofUrl ? (
                           <button
                             type="button"
                             onClick={() => setPreviewItem(reg)}
-                            className="group flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-white border border-blue-200/70 hover:border-blue-400 transition-all text-xs font-semibold text-blue-700"
+                            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-blue-200/70 hover:border-blue-400 hover:bg-blue-50/50 transition-all text-xs font-semibold text-blue-700"
                           >
-                            <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-100 shrink-0">
-                              <img
-                                src={getImageUrl(reg.paymentProofUrl)}
-                                alt="Bukti Transfer"
-                                className="w-full h-full object-cover group-hover:scale-110 transition-transform"
-                              />
-                            </div>
-                            <span className="inline-flex items-center gap-1">
-                              <Eye className="w-3.5 h-3.5 text-blue-500" />
-                              <span>Lihat Bukti</span>
-                            </span>
+                            <Eye className="w-4 h-4 text-blue-500" />
+                            <span>Lihat Bukti</span>
                           </button>
                         ) : (
                           <span className="text-xs text-slate-400 italic">Belum diunggah</span>
@@ -406,12 +451,27 @@ export const PaymentReviewPage: React.FC = () => {
           maxWidth="lg"
         >
           <div className="space-y-4">
-            <div className="w-full max-h-[500px] rounded-2xl bg-slate-900 overflow-hidden flex items-center justify-center p-2">
-              <img
-                src={getImageUrl(previewItem.paymentProofUrl)}
-                alt="Bukti Transfer Penuh"
-                className="max-h-[480px] w-auto object-contain rounded-xl"
-              />
+            <div className="w-full min-h-[240px] max-h-[500px] rounded-2xl bg-slate-900 overflow-hidden flex items-center justify-center p-2">
+              {receiptLoading ? (
+                <div className="flex flex-col items-center gap-2 text-slate-300 py-12">
+                  <Spinner size="md" variant="white" />
+                  <span className="text-xs">Memuat bukti pembayaran...</span>
+                </div>
+              ) : receiptError ? (
+                <div className="text-xs text-rose-300 p-6 text-center">{receiptError}</div>
+              ) : receiptBlobUrl && receiptMimeType === 'application/pdf' ? (
+                <iframe
+                  src={receiptBlobUrl}
+                  title="Bukti Transfer PDF"
+                  className="w-full h-[460px] rounded-xl bg-white"
+                />
+              ) : receiptBlobUrl ? (
+                <img
+                  src={receiptBlobUrl}
+                  alt="Bukti Transfer Penuh"
+                  className="max-h-[480px] w-auto object-contain rounded-xl"
+                />
+              ) : null}
             </div>
 
             {previewItem.status === RegistrationStatus.PAYMENT_SUBMITTED && (

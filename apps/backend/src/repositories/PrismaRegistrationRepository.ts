@@ -1,6 +1,12 @@
 import { PrismaClient, Registration as PrismaRegistrationModel, Prisma } from '@prisma/client';
-import { IRegistrationRepository, FindRegistrationsFilter } from '../domain/repositories/IRegistrationRepository';
+import { IRegistrationRepository, FindRegistrationsFilter, RegisterWithLockResult } from '../domain/repositories/IRegistrationRepository';
 import { Registration } from '../domain/entities/Registration';
+import {
+  EventNotFoundError,
+  RegistrationDeadlinePassedError,
+  EventQuotaFullError,
+  UserAlreadyRegisteredError,
+} from '../domain/errors';
 import prisma from '../infrastructure/prisma';
 import { RegistrationStatus, CheckInStatus, AttendanceStatus } from 'shared';
 
@@ -188,5 +194,103 @@ export class PrismaRegistrationRepository implements IRegistrationRepository {
       },
     });
     return this.toDomain(updated);
+  }
+
+  async registerWithEventLock(params: {
+    eventId: string;
+    email: string;
+    countedStatuses: RegistrationStatus[];
+    buildRegistration: (lockedEvent: { isPaid: boolean }) => Registration;
+  }): Promise<RegisterWithLockResult> {
+    return this.client.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<
+        Array<{
+          id: string;
+          title: string;
+          slug: string;
+          isPaid: boolean | number;
+          maxParticipants: number;
+          registrationDeadline: Date;
+          eventStartDate: Date;
+          eventEndDate: Date;
+          location: string;
+          isPublished: boolean | number;
+        }>
+      >`SELECT id, title, slug, isPaid, maxParticipants, registrationDeadline, eventStartDate, eventEndDate, location, isPublished FROM events WHERE id = ${params.eventId} FOR UPDATE`;
+
+      const eventRow = rows[0];
+      if (!eventRow || !Boolean(eventRow.isPublished)) {
+        throw new EventNotFoundError('Event tidak ditemukan');
+      }
+
+      if (new Date() > new Date(eventRow.registrationDeadline)) {
+        throw new RegistrationDeadlinePassedError('Batas waktu pendaftaran event telah berakhir');
+      }
+
+      const registeredCount = await tx.registration.count({
+        where: {
+          eventId: params.eventId,
+          status: { in: params.countedStatuses as any },
+        },
+      });
+
+      if (eventRow.maxParticipants > 0 && registeredCount >= eventRow.maxParticipants) {
+        throw new EventQuotaFullError('Kuota pendaftaran event telah penuh');
+      }
+
+      const existingRegistration = await tx.registration.findFirst({
+        where: {
+          eventId: params.eventId,
+          email: params.email.toLowerCase().trim(),
+        },
+      });
+
+      if (
+        existingRegistration &&
+        existingRegistration.status !== RegistrationStatus.CANCELLED &&
+        existingRegistration.status !== RegistrationStatus.REJECTED
+      ) {
+        throw new UserAlreadyRegisteredError('Email ini sudah terdaftar pada event ini');
+      }
+
+      const registration = params.buildRegistration({ isPaid: Boolean(eventRow.isPaid) });
+
+      const created = await tx.registration.create({
+        data: {
+          id: registration.id,
+          ticketCode: registration.ticketCode,
+          magicToken: registration.magicToken,
+          eventId: registration.eventId,
+          userId: registration.userId,
+          name: registration.name,
+          email: registration.email,
+          phone: registration.phone,
+          status: registration.status,
+          paymentProofUrl: registration.paymentProofUrl,
+          rejectionReason: registration.rejectionReason,
+          approvedAt: registration.approvedAt,
+          approvedByAdminId: registration.approvedByAdminId,
+          checkInStatus: registration.checkInStatus,
+          checkedInAt: registration.checkedInAt,
+          checkedInByStaffId: registration.checkedInByStaffId,
+          attendanceStatus: registration.attendanceStatus,
+          attendedAt: registration.attendedAt,
+          createdAt: registration.createdAt,
+          updatedAt: registration.updatedAt,
+        },
+      });
+
+      return {
+        registration: this.toDomain(created),
+        event: {
+          id: eventRow.id,
+          title: eventRow.title,
+          slug: eventRow.slug,
+          eventStartDate: new Date(eventRow.eventStartDate),
+          eventEndDate: new Date(eventRow.eventEndDate),
+          location: eventRow.location,
+        },
+      };
+    });
   }
 }

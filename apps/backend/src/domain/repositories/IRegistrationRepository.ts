@@ -12,6 +12,18 @@ export interface FindRegistrationsFilter {
   take?: number;
 }
 
+export interface RegisterWithLockResult {
+  registration: Registration;
+  event: {
+    id: string;
+    title: string;
+    slug: string;
+    eventStartDate: Date;
+    eventEndDate: Date;
+    location: string;
+  };
+}
+
 export interface IRegistrationRepository {
   findById(id: string): Promise<Registration | null>;
   findByTicketCode(ticketCode: string): Promise<Registration | null>;
@@ -27,4 +39,10 @@ export interface IRegistrationRepository {
   countByEventId(eventId: string, statuses?: RegistrationStatus[]): Promise<number>;
   create(registration: Registration): Promise<Registration>;
   update(registration: Registration): Promise<Registration>;
+  registerWithEventLock(params: {
+    eventId: string;
+    email: string;
+    countedStatuses: RegistrationStatus[];
+    buildRegistration: (lockedEvent: { isPaid: boolean }) => Registration;
+  }): Promise<RegisterWithLockResult>;
 }

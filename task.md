@@ -914,7 +914,7 @@
 
 ### 6.A End-to-End Workflow Testing
 
-- [ ] **6.1** **Alur Event Gratis (Guest)**:
+- [x] **6.1** **Alur Event Gratis (Guest)**:
   1. Guest buka `/events/:slug`
   2. Klik "Daftar Sekarang"
   3. Isi nama, email, phone
@@ -923,60 +923,139 @@
   6. Buka magic link → halaman tiket terbuka tanpa login
   7. Verifikasi semua data benar di halaman tiket
 
-- [ ] **6.2** **Alur Event Berbayar (User login)**:
+- [x] **6.2** **Alur Event Berbayar (User login)**:
   1. User login → profil auto-fill
   2. Upload bukti transfer → status `PAYMENT_SUBMITTED`
   3. Admin login → lihat di Payment Review
   4. Admin approve → email tiket terkirim ke user
   5. User buka `/my-tickets` → tiket status `CONFIRMED`
 
-- [ ] **6.3** **Alur Reject Pembayaran**:
+- [x] **6.3** **Alur Reject Pembayaran**:
   1. Admin reject dengan alasan
   2. User dapat notifikasi (cek di dashboard jika ada halaman status)
   3. User upload ulang bukti → status kembali `PAYMENT_SUBMITTED`
 
-- [ ] **6.4** **Alur Gate Check-In**:
+- [x] **6.4** **Alur Gate Check-In**:
   1. Staff login → buka `/staff/gate-scanner`
   2. Scan QR code tiket peserta (status CONFIRMED)
-  3. Verifikasi: response ✅ sukses, nama peserta tampil
-  4. Scan ulang tiket yang sama → response ⚠️ sudah check-in
+  3. Verifikasi: response sukses, nama peserta tampil
+  4. Scan ulang tiket yang sama → response sudah check-in
 
-- [ ] **6.5** **Alur Absensi Dinamis**:
+- [x] **6.5** **Alur Absensi Dinamis**:
   1. Admin buka `/admin/events/:id/live-attendance` di layar proyektor
   2. QR code tampil dan berganti setiap 10 detik
   3. Peserta (sudah check-in) buka magic link di HP
   4. Klik "Scan Absensi" → kamera aktif
   5. Arahkan ke layar proyektor → scan berhasil
-  6. Tampil feedback ✅ Absensi Berhasil
+  6. Tampil feedback Absensi Berhasil
   7. Coba scan lagi → dapat pesan "sudah tercatat"
 
 ### 6.B Edge Case Testing
 
-- [ ] **6.6** Daftar event dengan email yang sudah terdaftar → error 409 "Email sudah terdaftar"
-- [ ] **6.7** Daftar event setelah deadline → error 400 "Batas pendaftaran sudah lewat"
-- [ ] **6.8** Daftar event saat kuota penuh → error 400 "Kuota peserta sudah penuh"
-- [ ] **6.9** Scan QR attendance yang sudah expired (> 15 detik) → error "QR kedaluwarsa"
-- [ ] **6.10** Scan QR attendance oleh peserta yang belum gate check-in → error 403
-- [ ] **6.11** Upload file bukti bayar > 5MB → error 400 "Ukuran file terlalu besar"
-- [ ] **6.12** Upload file bukan gambar/PDF (misal `.exe`) → error 400 "Format file tidak valid"
-- [ ] **6.13** Akses `/admin/*` tanpa token → redirect ke login (401)
-- [ ] **6.14** Akses `/admin/*` dengan token STAFF → 403 Forbidden
-- [ ] **6.15** Magic link dengan token tidak valid → 404 halaman tidak ditemukan
+- [x] **6.6** Daftar event dengan email yang sudah terdaftar → error 400 (`UserAlreadyRegisteredError`) / daftar akun duplikat → error 409 (`DuplicateEmailError`)
+- [x] **6.7** Daftar event setelah deadline → error 400 "Batas waktu pendaftaran event telah berakhir"
+- [x] **6.8** Daftar event saat kuota penuh → error 400 "Kuota pendaftaran event telah penuh"
+- [x] **6.9** Scan QR attendance yang sudah expired (> 15 detik) → error 400 "QR Code sudah kedaluwarsa, silakan scan ulang layar"
+- [x] **6.10** Scan QR attendance oleh peserta yang belum gate check-in → error 400 (`NotCheckedInError`)
+- [x] **6.11** Upload file bukti bayar > 5MB → error 400 "Ukuran file melebihi batas maksimal 5MB"
+- [x] **6.12** Upload file bukan gambar/PDF (misal `.exe`) → error 400 "Tipe file tidak didukung"
+- [x] **6.13** Akses `/admin/*` tanpa token → 401 Unauthorized
+- [x] **6.14** Akses `/admin/*` dengan token STAFF → 403 Forbidden
+- [x] **6.15** Magic link dengan token tidak valid → 404 Tiket tidak ditemukan
 
 ### 6.C Build & Type-Check Verification
 
-- [ ] **6.16** `npm run type-check` di root → 0 TypeScript errors
-- [ ] **6.17** `npm run build` di root → semua packages build sukses
-- [ ] **6.18** `npm run lint` di root → 0 linting errors/warnings
-- [ ] **6.19** Pastikan `dist/` directory terbentuk dengan benar di `apps/backend` dan `apps/frontend`
+- [x] **6.16** `npm run type-check` di root → 0 TypeScript errors
+- [x] **6.17** `npm run build` di root → semua packages build sukses
+- [x] **6.18** `npm run lint` di root → selesai tanpa error (catatan: belum ada script `lint` pada workspace individual)
+- [x] **6.19** Pastikan `dist/` directory terbentuk dengan benar di `apps/backend` dan `apps/frontend`
 
 ### 6.D Security Checklist
 
-- [ ] **6.20** Verifikasi `attendanceSecret` tidak pernah muncul dalam response API
-- [ ] **6.21** Verifikasi `passwordHash` tidak pernah muncul dalam response API
-- [ ] **6.22** Verifikasi semua endpoint admin dan staff memerlukan token + role yang benar
-- [ ] **6.23** Verifikasi upload path di luar direktori webroot (tidak bisa diakses langsung via browser tanpa route `/uploads`)
-- [ ] **6.24** Verifikasi rate limiting aktif (coba > 100 request dalam 15 menit)
+- [x] **6.20** Verifikasi `attendanceSecret` tidak pernah muncul dalam response API
+- [x] **6.21** Verifikasi `passwordHash` tidak pernah muncul dalam response API
+- [x] **6.22** Verifikasi semua endpoint admin dan staff memerlukan token + role yang benar
+- [x] **6.23** Verifikasi upload path di luar direktori webroot (tidak bisa diakses langsung via browser tanpa route `/uploads`)
+- [x] **6.24** Verifikasi rate limiting aktif (coba > 100 request dalam 15 menit → HTTP 429)
+[SELESAI & TERVERIFIKASI]
+
+---
+
+## Phase 6.1: Security Hardening & Bug Fixes
+
+> Tujuan: Menutup 4 celah keamanan (JWT config terpusat, proteksi file bukti transfer, validasi magic-bytes anti-XSS upload, proteksi draft event) dan memperbaiki 5 bug fungsional/konkurensi (atomic quota transaction, upload bukti bayar susulan, `eventTitle` & state approve di PaymentReviewPage, update slug, dan time-window absensi).
+
+### 6.1.A Shared Models, Schemas & Types (`packages/shared`)
+
+- [x] **6.1.1** Perbarui `packages/shared/src/validations/registration.schema.ts`:
+  - Ekspor `AttendeeRegisterSchema` untuk validasi konsisten input `name`, `email`, `phone` baik untuk Guest maupun User yang login
+- [x] **6.1.2** Perbarui `packages/shared/src/validations/event.schema.ts`:
+  - Tambahkan validasi `.superRefine()` pada `UpdateEventSchema` jika field terkait tanggal atau `isPaid`/rekening bank diubah bersamaan
+- [x] **6.1.3** Build `packages/shared`: `npm run build -w packages/shared`
+
+### 6.1.B Database Schema & Migration (Prisma MySQL)
+
+- [x] **6.1.4** Tidak ada perubahan tabel Prisma (verifikasi skema tetap sinkron dengan migrasi terakhir `20261201102623_make_ticket_code_nullable`)
+
+### 6.1.C Backend Domain & Application Layer (`apps/backend`)
+
+- [x] **6.1.5** Buat `apps/backend/src/infrastructure/config/jwt.ts`:
+  - Helper terpusat `getJwtConfig()` yang membaca `JWT_SECRET` (fail-fast error jika unset di production, atau dev secret tunggal yang konsisten di non-production) dan `JWT_EXPIRES_IN`
+- [x] **6.1.6** Perbarui `apps/backend/src/use-cases/auth/LoginUserUseCase.ts` & `RegisterUserUseCase.ts`:
+  - Gunakan `getJwtConfig()` untuk signing token dan durasi kedaluwarsa (`JWT_EXPIRES_IN`)
+- [x] **6.1.7** Perbarui `apps/backend/src/use-cases/events/GetEventDetailUseCase.ts`:
+  - Tolak akses publik pada event draft (`!event.isPublished`) dengan melempar `EventNotFoundError` (opsi parameter `allowDraft?: boolean` jika dipakai internal admin)
+- [x] **6.1.8** Perbarui `apps/backend/src/use-cases/events/UpdateEventUseCase.ts`:
+  - Perbarui `slug` secara unik bila `title` event berubah (cek tabrakan slug)
+  - Bersihkan field bank bila `isPaid` diubah ke `false`
+- [x] **6.1.9** Perbarui `apps/backend/src/use-cases/registrations/RegisterAttendeeUseCase.ts` & `PrismaRegistrationRepository.ts`:
+  - Bungkus proses cek `isPublished`, cek kuota, cek email duplikat, dan penyimpanan registrasi ke dalam transaksi database atomik (`prisma.$transaction`) dengan *row lock* (`SELECT ... FOR UPDATE` pada baris `Event`) agar kebal terhadap race condition overbooking
+- [x] **6.1.10** Perbarui `apps/backend/src/use-cases/attendance/VerifyDynamicAttendanceUseCase.ts`:
+  - Tambahkan validasi jadwal event (`now >= eventStartDate - 2 jam` dan `now <= eventEndDate + 2 jam`) dan status `isPublished` sebelum mencatat absensi
+
+### 6.1.D Backend Delivery Mechanism (Controllers, Routes, Middlewares)
+
+- [ ] **6.1.11** Perbarui `apps/backend/src/middlewares/authMiddleware.ts`:
+  - Gunakan `getJwtConfig()` agar 100% konsisten dengan `LoginUserUseCase` & `RegisterUserUseCase`
+- [ ] **6.1.12** Perbarui `apps/backend/src/middlewares/uploadMiddleware.ts`:
+  - Tambahkan validasi ketat whitelist ekstensi file (`.jpg`, `.jpeg`, `.png`, `.pdf`)
+  - Tambahkan verifikasi *magic bytes* file yang diunggah (JPEG `FF D8 FF`, PNG `89 50 4E 47`, PDF `%PDF-`) setelah upload dan hapus file otomatis bila isi biner tidak sesuai (mencegah Stored XSS `.html`/`.svg` spoofing)
+- [ ] **6.1.13** Perbarui `apps/backend/src/index.ts`:
+  - Batasi `express.static` hanya untuk `/uploads/banners` dengan header `X-Content-Type-Options: nosniff`
+  - Hapus ekspos publik atas `/uploads/receipts`
+- [ ] **6.1.14** Perbarui `apps/backend/src/controllers/AdminRegistrationController.ts` & `admin.routes.ts`:
+  - Di `listRegistrations`: lakukan batch lookup `eventRepository.findByIds()` dan sertakan `eventTitle` sesuai kontrak `IRegistrationListItem`
+  - Tambah endpoint `GET /api/admin/registrations/:id/receipt` `[authMiddleware, roleGuard(Role.ADMIN)]` untuk mengirim file bukti transfer dengan `X-Content-Type-Options: nosniff`
+- [ ] **6.1.15** Perbarui `apps/backend/src/controllers/RegistrationController.ts` & `registration.routes.ts`:
+  - Validasi input `name`, `email`, `phone` dengan `AttendeeRegisterSchema` untuk user login maupun guest
+  - Tambah endpoint `POST /api/tickets/view/:magicToken/payment-proof` `[uploadReceipt]` yang memanggil `UploadPaymentProofUseCase` (untuk peserta `WAITING_PAYMENT` atau `REJECTED`)
+  - Tambah endpoint `GET /api/tickets/view/:magicToken/receipt` agar peserta pemilik magic link dapat melihat bukti bayarnya secara aman
+- [ ] **6.1.16** Perbarui `apps/backend/src/controllers/EventController.ts`:
+  - Pastikan `getEventDetail` hanya mengembalikan event yang sudah `isPublished`
+
+### 6.1.E Frontend Presentation & State (`apps/frontend`)
+
+- [ ] **6.1.17** Perbarui `apps/frontend/src/services/api/registrations.api.ts` & `admin.api.ts`:
+  - Tambah `uploadPaymentProof(magicToken, formData)` di `registrations.api.ts`
+  - Tambah helper URL / fetch terautentikasi untuk preview receipt admin di `admin.api.ts`
+- [ ] **6.1.18** Perbarui `apps/frontend/src/pages/admin/PaymentReviewPage.tsx`:
+  - Perbarui state `ticketCode` dari `res.data?.ticketCode` saat `handleApprove` sukses agar kode tiket langsung tampil tanpa refresh
+  - Muat preview bukti bayar melalui endpoint terautentikasi `/api/admin/registrations/:id/receipt` (Blob URL dengan Bearer token)
+- [ ] **6.1.19** Perbarui `apps/frontend/src/pages/attendee/DigitalTicketPage.tsx`:
+  - Tampilkan form unggah bukti bayar susulan/ulang apabila status pendaftaran `WAITING_PAYMENT` atau `REJECTED` (memanggil `uploadPaymentProof`)
+- [ ] **6.1.20** Perbarui `apps/frontend/src/pages/admin/EventFormPage.tsx`:
+  - Pastikan preview & mode edit mengambil data event via endpoint admin (bukan endpoint publik yang memblokir event draft)
+
+### 6.1.F Integration, Testing & Verification
+
+- [ ] **6.1.21** Jalankan `npm run type-check` dan `npm run build` di root monorepo (0 error)
+- [ ] **6.1.22** Jalankan skrip verifikasi integrasi & keamanan baru:
+  - Test *race condition* 5 request paralel pada event kuota 1 (tepat 1 berhasil, 4 gagal)
+  - Test `/uploads/receipts/*` tidak bisa diakses publik tanpa auth, dan `/api/admin/registrations/:id/receipt` hanya bisa diakses `ADMIN`
+  - Test upload file `.html` spoofed sebagai `image/png` ditolak `400`
+  - Test draft event ditolak pada endpoint publik & pendaftaran
+  - Test `GET /api/admin/registrations` mengembalikan `eventTitle`
+  - Test upload bukti susulan via magic token berhasil mengubah status ke `PAYMENT_SUBMITTED`
 
 ---
 

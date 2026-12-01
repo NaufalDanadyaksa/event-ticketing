@@ -5,6 +5,7 @@ import { Role, IAuthResponse } from 'shared';
 import { User } from '../../domain/entities';
 import { DuplicateEmailError } from '../../domain/errors';
 import { IUserRepository } from '../../domain/repositories';
+import { getJwtConfig } from '../../infrastructure/config/jwt';
 
 export interface RegisterUserDTO {
   name: string;
@@ -46,7 +47,7 @@ export class RegisterUserUseCase {
     const createdUser = await this.userRepository.create(user);
 
     // 5. Generate JWT token
-    const jwtSecret = process.env.JWT_SECRET || 'default-jwt-secret-key-change-in-prod';
+    const { secret, expiresIn } = getJwtConfig();
     const accessToken = jwt.sign(
       {
         id: createdUser.id,
@@ -54,8 +55,8 @@ export class RegisterUserUseCase {
         role: createdUser.role,
         name: createdUser.name,
       },
-      jwtSecret,
-      { expiresIn: '7d' }
+      secret,
+      { expiresIn }
     );
 
     return {

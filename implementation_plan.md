@@ -1,153 +1,122 @@
-# Implementation Plan — Conditional Ticket Generation (Pending Payment Approval)
+# Implementation Plan — Security Hardening & Functional Bug Fixes (Phase 6.1)
 
-**Tanggal**: 2026-11-22  
+**Tanggal**: 2026-12-01  
 **Status**: ⏳ Menunggu Persetujuan Eksekusi Pengguna (Execution Freeze)  
 **Referensi Aturan**: [GEMINI.md](file:///Users/md101/dev/js/event-ticketing/GEMINI.md)
 
 ---
 
-## 1. Analisis Kebutuhan & Konteks Teknis
+## 1. Ringkasan Kebutuhan (Overview)
 
-### 1.1 Masalah (Bug Description)
-Saat ini pada event berbayar, sistem langsung men-generate `ticketCode` (misal: `EVT-202611-ABC123`) di `RegisterAttendeeUseCase` saat pendaftaran pertama kali dibuat, meskipun status registrasi masih `WAITING_PAYMENT` (belum bayar) atau `PAYMENT_SUBMITTED` (menunggu review admin). 
-Dampaknya:
-- Peserta langsung mendapatkan kode tiket dan QR Code gate check-in di layar sukses pendaftaran (`RegisterPage.tsx`) dan halaman tiket digital (`DigitalTicketPage.tsx`).
-- Peserta dapat mencetak tiket digital padahal pembayarannya belum diverifikasi atau bahkan belum dibayar.
-- Secara aturan bisnis tiket resmi, **tiket e-ticket belum sah terbit sebelum pembayaran dikonfirmasi oleh Admin**.
+Menindaklanjuti hasil audit keamanan dan review kode menyeluruh, fase ini memperbaiki **4 celah keamanan** dan **5 bug fungsional/konkurensi** di lapisan Shared, Backend, dan Frontend tanpa mengubah arsitektur Clean Architecture:
 
-### 1.2 Kebutuhan Bisnis Baru
-1. **Event Gratis (`isPaid = false`)**:
-   - Status otomatis `CONFIRMED`.
-   - `ticketCode` langsung digenerate saat registrasi (`generateTicketCode()`).
-   - E-tiket resmi terbit dan email dikirim.
-2. **Event Berbayar (`isPaid = true`)**:
-   - Saat pendaftaran (`WAITING_PAYMENT`): `ticketCode` bernilai `null` (belum ada tiket).
-   - Saat unggah bukti transfer (`PAYMENT_SUBMITTED`): `ticketCode` tetap `null`.
-   - **Saat Admin menyetujui pembayaran (`APPROVE`) di `ReviewPaymentUseCase`**:
-     - Sistem baru men-generate `ticketCode` resmi (`generateTicketCode()`).
-     - Status registrasi berubah menjadi `CONFIRMED`.
-     - Timestamp `approvedAt` dan `approvedByAdminId` dicatat.
-     - Email tiket resmi berisi kode tiket dan QR code baru dikirimkan ke peserta.
-   - **Saat Admin menolak pembayaran (`REJECT`)**:
-     - Status menjadi `REJECTED`, `ticketCode` tetap `null`.
-3. **UI/UX Peserta**:
-   - Halaman registrasi sukses (`RegisterPage.tsx`) tidak menampilkan kode tiket untuk event berbayar, melainkan menampilkan instruksi pembayaran dan status "Menunggu Verifikasi Admin".
-   - Halaman tiket digital (`DigitalTicketPage.tsx`) menyembunyikan QR Code gerbang dan tombol "Cetak Tiket" jika tiket belum `CONFIRMED` / `ticketCode` masih `null`. Ditampilkan banner informatif: "Tiket dan QR Code akan aktif otomatis setelah pembayaran Anda disetujui oleh admin".
-   - Halaman tiket saya (`MyTicketsPage.tsx`) menampilkan badge status pembayaran tanpa menampilkan kode tiket sebelum konfirmasi.
+### Celah Keamanan (Security)
+1. **JWT Secret & Expiry Konsisten**: Menghapus fallback `JWT_SECRET` yang berbeda-beda & lemah (`default-jwt-secret-key-change-in-prod` vs `event_ticketing_jwt_secret_dev_key`), memusatkan konfigurasi JWT, fail-fast bila `JWT_SECRET` belum diset di production, dan menghormati `process.env.JWT_EXPIRES_IN`.
+2. **Proteksi File Bukti Transfer (`/uploads/receipts`)**: Memisahkan static serving publik (`/uploads/banners`) dari file sensitif bukti transfer (`/uploads/receipts`). File bukti transfer hanya boleh diakses melalui endpoint terotentikasi (`ADMIN` atau pemilik tiket).
+3. **Validasi Upload Anti-XSS & Magic Bytes**: Memvalidasi ekstensi file (`['.jpg', '.jpeg', '.png', '.pdf']`), memverifikasi *magic bytes* (signature biner JPEG/PNG/PDF) selain `mimetype`, memaksa ekstensi aman, dan mengirim header `X-Content-Type-Options: nosniff` agar kebal terhadap Stored XSS / spoofing file HTML/SVG.
+4. **Proteksi Draft Event**: Memblokir akses endpoint publik `GET /api/events/:slug` dan pendaftaran `POST /api/events/:id/register` apabila event masih berstatus draft (`isPublished === false`).
+
+### Bug Fungsional & Konkurensi
+1. **Atomic Transaction Anti-Overbooking**: Melindungi `RegisterAttendeeUseCase` dengan transaksi database atomik (`prisma.$transaction`) dan *row lock* (`SELECT ... FOR UPDATE` pada tabel `events`) untuk mencegah race condition kuota berlebih dan pendaftaran ganda paralel.
+2. **Alur Pembayaran Susulan (`WAITING_PAYMENT`) & Validasi Input User Login**:
+   - Memastikan pendaftaran event berbayar tanpa bukti bayar tetap dapat mengunggah bukti bayar susulan via endpoint khusus `POST /api/tickets/view/:magicToken/payment-proof` (menghubungkan `UploadPaymentProofUseCase`), sekaligus menampilkan form unggah di `DigitalTicketPage.tsx` bila status masih `WAITING_PAYMENT` atau `REJECTED`.
+   - Memvalidasi field `name`, `email`, `phone` dengan Zod meskipun pendaftar sudah login.
+3. **Sinkronisasi `AdminRegistrationController` & `PaymentReviewPage`**:
+   - Menambahkan `eventTitle` pada response `GET /api/admin/registrations` agar sesuai kontrak `IRegistrationListItem` (`packages/shared`).
+   - Memperbarui state `ticketCode` langsung saat Admin menekan tombol Approve di `PaymentReviewPage.tsx`.
+4. **Update Slug & Validasi Lintas-Field di `UpdateEventUseCase`**:
+   - Memperbarui `slug` secara unik saat `title` event diubah.
+   - Memvalidasi konsistensi tanggal dan rekening berbayar saat update event.
+5. **Validasi Jadwal Event pada Dynamic Attendance**:
+   - Memastikan `VerifyDynamicAttendanceUseCase` memverifikasi status konfirmasi serta jendela waktu acara yang wajar (`eventStartDate - 2 jam` s.d. `eventEndDate + 2 jam`) atau status publikasi aktif.
 
 ---
 
 ## 2. Pemetaan Clean Architecture
 
 ```
-[ Domain / Entities ]
-  └── apps/backend/src/domain/entities/Registration.ts
-      - Ubah properti `ticketCode?: string | null`
-      - Method `approvePayment(adminId: string, generatedTicketCode: string): void`
+[ packages/shared ]
+  └── validations/
+      ├── registration.schema.ts <-- Tambah AttendeeRegisterSchema (validasi terpadu guest & logged-in user)
+      └── event.schema.ts        <-- Tambah helper refine untuk UpdateEventSchema jika field terkait dikirim
 
-[ Application / Use Cases ]
-  ├── apps/backend/src/use-cases/registrations/RegisterAttendeeUseCase.ts
-  │   - Hanya generate `ticketCode` jika `status === CONFIRMED` (event gratis).
-  │   - Untuk event berbayar, `ticketCode` diset `null`.
-  └── apps/backend/src/use-cases/registrations/ReviewPaymentUseCase.ts
-      - Saat action `APPROVE`: panggil `generateTicketCode()` dan set ke registrasi.
+[ apps/backend/src/infrastructure ]
+  ├── config/jwt.ts              <-- Single source of truth JWT_SECRET & JWT_EXPIRES_IN (fail-fast production)
+  └── prisma.ts                  <-- Export helper/client untuk atomic transaction
 
-[ Interface Adapters / Repositories & Controllers ]
-  ├── apps/backend/src/repositories/PrismaRegistrationRepository.ts
-  │   - Mapping `ticketCode` nullable antara Prisma Model dan Domain Entity.
-  └── apps/backend/src/controllers/RegistrationController.ts & AdminRegistrationController.ts
-      - Pastikan response DTO mendukung `ticketCode: string | null`.
+[ apps/backend/src/domain ]
+  └── repositories/
+      └── IRegistrationRepository.ts <-- Kontrak transactional registration / lock atau method atomik
 
-[ Frameworks & Drivers (Prisma Database) ]
-  └── apps/backend/prisma/schema.prisma
-      - Ubah `ticketCode String? @unique` (nullable).
-      - Migrasi Prisma: `npx prisma migrate dev --name make_ticket_code_nullable`.
+[ apps/backend/src/use-cases ]
+  ├── auth/LoginUserUseCase.ts & RegisterUserUseCase.ts <-- Pakai config/jwt.ts
+  ├── events/GetEventDetailUseCase.ts                   <-- Tolak draft event (isPublished=false)
+  ├── events/UpdateEventUseCase.ts                      <-- Update slug unik saat title berubah + validasi konsistensi
+  ├── registrations/RegisterAttendeeUseCase.ts          <-- Atomic prisma.$transaction + row lock + cek isPublished
+  └── attendance/VerifyDynamicAttendanceUseCase.ts      <-- Cek event aktif/published & time window wajar
 
-[ Shared Layer (Single Source of Truth) ]
-  └── packages/shared/src/types/registration.types.ts
-      - Perbarui interface `IRegistration`, `ITicketDetail`, `IRegistrationListItem`: `ticketCode?: string | null`.
+[ apps/backend/src/middlewares ]
+  ├── authMiddleware.ts          <-- Pakai config/jwt.ts (hapus fallback secret berbeda)
+  └── uploadMiddleware.ts        <-- Magic-byte file validation + strict extension whitelist
 
-[ Frontend Presentation Layer ]
-  ├── apps/frontend/src/components/TicketCard.tsx
-  │   - Props `ticketCode?: string | null`. Jika null, tampilkan placeholder "Menunggu Konfirmasi".
-  ├── apps/frontend/src/pages/public/RegisterPage.tsx
-  │   - Sembunyikan kode tiket jika status bukan CONFIRMED.
-  ├── apps/frontend/src/pages/attendee/DigitalTicketPage.tsx
-  │   - Sembunyikan QR Code check-in gerbang dan nonaktifkan tombol cetak jika status belum CONFIRMED.
-  └── apps/frontend/src/pages/attendee/MyTicketsPage.tsx
-      - Tampilkan nomor tiket hanya jika sudah terbit; jika belum, tampilkan badge status pembayaran.
+[ apps/backend/src/controllers & routes ]
+  ├── index.ts                   <-- Hanya static /uploads/banners; proteksi /uploads/receipts
+  ├── registration.routes.ts     <-- Tambah POST /api/tickets/view/:magicToken/payment-proof
+  ├── RegistrationController.ts  <-- Validasi input user login + handler uploadProofByMagicToken
+  └── AdminRegistrationController.ts <-- Sertakan eventTitle via batch eventRepository.findByIds + endpoint view receipt
+
+[ apps/frontend/src ]
+  ├── services/api/registrations.api.ts <-- Tambah uploadPaymentProof(magicToken, formData)
+  ├── pages/admin/PaymentReviewPage.tsx <-- Update ticketCode instan saat approve + autentikasi akses bukti bayar
+  └── pages/attendee/DigitalTicketPage.tsx <-- Form upload ulang bukti bayar saat WAITING_PAYMENT / REJECTED
 ```
 
 ---
 
-## 3. Kontrak API & Request/Response
+## 3. Kontrak API & Keamanan Baru
 
-### 3.1 `POST /api/events/:id/register` (Pendaftaran Event)
-- **Event Gratis**:
-  ```json
-  {
-    "success": true,
-    "message": "Pendaftaran berhasil",
-    "data": {
-      "id": "uuid",
-      "ticketCode": "EVT-202611-X8K9L2",
-      "magicToken": "uuid",
-      "status": "CONFIRMED"
-    }
-  }
-  ```
-- **Event Berbayar**:
-  ```json
-  {
-    "success": true,
-    "message": "Pendaftaran berhasil, silakan lakukan pembayaran",
-    "data": {
-      "id": "uuid",
-      "ticketCode": null,
-      "magicToken": "uuid",
-      "status": "PAYMENT_SUBMITTED"
-    }
-  }
-  ```
+### 3.1 Akses Bukti Transfer Terproteksi
+- `GET /api/admin/registrations/:id/receipt` `[authMiddleware, roleGuard(Role.ADMIN)]`
+  - Mengirim file gambar/PDF bukti transfer dengan header `X-Content-Type-Options: nosniff` dan `Content-Disposition: inline`.
+  - Route publik `/uploads/receipts/*` pada `express.static` **dihapus** (hanya `/uploads/banners` yang dibuka publik).
+  - Untuk pemilik tiket via magic link (`DigitalTicketPage`), jika ingin preview bukti miliknya, disediakan endpoint `GET /api/tickets/view/:magicToken/receipt` yang memverifikasi kecocokan `magicToken`.
 
-### 3.2 `PATCH /api/admin/registrations/:id/review` (Approval Pembayaran)
-- **Request**:
+### 3.2 Upload Bukti Bayar Susulan / Ulang
+- `POST /api/tickets/view/:magicToken/payment-proof` `[uploadReceipt]`
+  - Validasi status registrasi harus `WAITING_PAYMENT` atau `REJECTED`.
+  - Mengupdate `paymentProofUrl`, mengubah status menjadi `PAYMENT_SUBMITTED`, dan menghapus `rejectionReason`.
+
+### 3.3 `GET /api/admin/registrations`
+- Response item dilengkapi `eventTitle`:
   ```json
   {
-    "action": "APPROVE"
-  }
-  ```
-- **Response**:
-  ```json
-  {
-    "success": true,
-    "message": "Pembayaran berhasil disetujui",
-    "data": {
-      "id": "uuid",
-      "ticketCode": "EVT-202611-P7Q3W1",
-      "status": "CONFIRMED",
-      "approvedAt": "2026-11-22T11:45:00.000Z"
-    }
+    "id": "uuid",
+    "ticketCode": null,
+    "name": "Budi",
+    "email": "budi@example.com",
+    "status": "PAYMENT_SUBMITTED",
+    "eventId": "uuid-event",
+    "eventTitle": "Workshop Clean Architecture",
+    "paymentProofUrl": "/uploads/receipts/..."
   }
   ```
 
 ---
 
-## 4. Penanganan Security & Edge Cases
-1. **Gate Check-In Keamanan**:
-   Staff di pintu masuk tidak akan pernah bisa memvalidasi tiket yang belum dibayar karena `ticketCode` dan QR Code memang belum pernah diterbitkan di database maupun di HP peserta.
-2. **Magic Link Aman**:
-   Peserta tetap dapat mengakses `/tickets/:magicToken` untuk memantau status persetujuan pembayaran mereka, namun sistem menampilkan panel status verifikasi pembayaran tanpa QR Code.
-3. **Email Tiket**:
-   Email tiket e-ticket dengan QR code hanya akan dikirim saat `ticketCode` resmi ter-generate dan status `CONFIRMED`.
-4. **Idempotensi**:
-   Jika admin tidak sengaja melakukan review ulang, `ticketCode` yang sudah ada tidak akan di-generate ulang.
+## 4. Penanganan Error & Edge Cases
+1. **Konkurensi Kuota**: 5 request paralel untuk event berkuota 1 hanya meloloskan 1 request (`201`), dan 4 request lain menerima `400 EventQuotaFullError`.
+2. **Magic-Byte Spoofing**: File `.html` atau `.exe` yang diberi ekstensi `.png` dan `Content-Type: image/png` ditolak dengan `400` sebelum atau sesudah inspeksi buffer, serta file tidak sah otomatis dihapus dari disk.
+3. **Draft Event**: `GET /api/events/:draftSlug` dan `POST /api/events/:draftId/register` mengembalikan `404 EventNotFoundError`.
+4. **PaymentReviewPage Approve**: `ticketCode` yang baru diterbitkan oleh backend langsung tampil di baris tabel tanpa perlu refresh halaman.
 
 ---
 
-## 5. Rencana Pengujian
-1. Test daftar event gratis: pastikan `ticketCode` terisi dan email terkirim.
-2. Test daftar event berbayar: pastikan `ticketCode === null` di response dan di database.
-3. Test buka tiket digital sebelum di-approve: pastikan QR code tidak muncul dan ada pesan "Menunggu Persetujuan Admin".
-4. Test approve pembayaran oleh Admin: pastikan `ticketCode` ter-generate, status `CONFIRMED`, dan email tiket terkirim.
-5. Jalankan `npm run type-check` dan `npm run build` di backend dan frontend.
+## 5. Rencana Pengujian & Verifikasi
+1. Jalankan `npm run type-check` dan `npm run build` di seluruh monorepo (`shared`, `backend`, `frontend`).
+2. Perbarui & jalankan skrip pengujian integrasi terhadap MySQL untuk memverifikasi:
+   - Race condition test: `Promise.all` 5 request pendaftaran paralel pada event berkuota 1 → tepat 1 berhasil, 4 gagal.
+   - Akses `/uploads/receipts/...` tanpa auth → `404`/`401`, sedangkan `/api/admin/registrations/:id/receipt` dengan token `ADMIN` → `200`, dengan token `USER`/`STAFF` → `403`.
+   - Upload file palsu (`.html` dengan header `image/png`) ditolak `400`.
+   - Draft event ditolak pada endpoint publik & pendaftaran.
+   - `GET /api/admin/registrations` mengembalikan `eventTitle` valid.
+   - Upload bukti susulan via magic token mengubah `WAITING_PAYMENT` / `REJECTED` → `PAYMENT_SUBMITTED`.

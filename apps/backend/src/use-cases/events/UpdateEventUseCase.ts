@@ -32,7 +32,16 @@ export class UpdateEventUseCase {
     }
 
     if (dto.title !== undefined) {
-      event.title = dto.title.trim();
+      const trimmedTitle = dto.title.trim();
+      if (trimmedTitle !== event.title) {
+        let newSlug = generateSlug(trimmedTitle);
+        const existingWithSlug = await this.eventRepository.findBySlug(newSlug);
+        if (existingWithSlug && existingWithSlug.id !== event.id) {
+          newSlug = `${newSlug}-${Date.now().toString(36)}`;
+        }
+        event.slug = newSlug;
+      }
+      event.title = trimmedTitle;
     }
     if (dto.description !== undefined) {
       event.description = dto.description;
@@ -42,6 +51,12 @@ export class UpdateEventUseCase {
     }
     if (dto.isPaid !== undefined) {
       event.isPaid = dto.isPaid;
+      if (!dto.isPaid) {
+        event.price = 0;
+        event.bankName = null;
+        event.bankAccountNumber = null;
+        event.bankAccountHolder = null;
+      }
     }
     if (dto.price !== undefined) {
       event.price = Number(dto.price);

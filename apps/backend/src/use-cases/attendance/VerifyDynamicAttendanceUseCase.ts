@@ -39,8 +39,23 @@ export class VerifyDynamicAttendanceUseCase {
       throw new EventNotFoundError('Event untuk QR absensi ini tidak ditemukan');
     }
 
+    if (!event.isPublished) {
+      throw new InvalidAttendanceTokenError('Event belum dipublikasikan');
+    }
+
     if (!event.attendanceEnabled) {
       throw new InvalidAttendanceTokenError('Sesi absensi untuk event ini sedang tidak dibuka');
+    }
+
+    // Validate event schedule window (2 hours before start until 2 hours after end)
+    const nowMs = Date.now();
+    const twoHoursMs = 2 * 60 * 60 * 1000;
+    const windowStartMs = event.eventStartDate.getTime() - twoHoursMs;
+    const windowEndMs = event.eventEndDate.getTime() + twoHoursMs;
+    if (nowMs < windowStartMs || nowMs > windowEndMs) {
+      throw new InvalidAttendanceTokenError(
+        'Sesi absensi hanya dapat dilakukan pada rentang waktu pelaksanaan event'
+      );
     }
 
     // 3. Verify dynamic rotating token cryptographic HMAC & 10s window (+/- 1 window tolerance)

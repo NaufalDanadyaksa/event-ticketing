@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { IAuthResponse } from 'shared';
 import { InvalidCredentialsError } from '../../domain/errors';
 import { IUserRepository } from '../../domain/repositories';
+import { getJwtConfig } from '../../infrastructure/config/jwt';
 
 export interface LoginUserDTO {
   email: string;
@@ -28,7 +29,7 @@ export class LoginUserUseCase {
     }
 
     // 3. Generate JWT token
-    const jwtSecret = process.env.JWT_SECRET || 'default-jwt-secret-key-change-in-prod';
+    const { secret, expiresIn } = getJwtConfig();
     const accessToken = jwt.sign(
       {
         id: user.id,
@@ -36,8 +37,8 @@ export class LoginUserUseCase {
         role: user.role,
         name: user.name,
       },
-      jwtSecret,
-      { expiresIn: '7d' }
+      secret,
+      { expiresIn }
     );
 
     return {

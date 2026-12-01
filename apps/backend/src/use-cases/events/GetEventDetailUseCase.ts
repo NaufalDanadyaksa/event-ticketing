@@ -9,10 +9,14 @@ export interface EventDetailOutput {
   availability: IEventAvailability;
 }
 
+export interface GetEventDetailOptions {
+  allowDraft?: boolean;
+}
+
 export class GetEventDetailUseCase {
   constructor(private readonly eventRepository: IEventRepository) {}
 
-  public async execute(idOrSlug: string): Promise<EventDetailOutput> {
+  public async execute(idOrSlug: string, options?: GetEventDetailOptions): Promise<EventDetailOutput> {
     const data = await this.eventRepository.getEventWithRegisteredCount(idOrSlug);
 
     let event: Event;
@@ -34,6 +38,10 @@ export class GetEventDetailUseCase {
         RegistrationStatus.CONFIRMED,
         RegistrationStatus.PAYMENT_SUBMITTED,
       ]);
+    }
+
+    if (!event.isPublished && !options?.allowDraft) {
+      throw new EventNotFoundError('Event tidak ditemukan');
     }
 
     const deadlinePassed = event.isDeadlinePassed();

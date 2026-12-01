@@ -6,6 +6,8 @@ export const GuestRegisterSchema = z.object({
   phone: z.string().min(8, 'Nomor telepon minimal 8 digit').max(20, 'Nomor telepon maksimal 20 digit'),
 });
 
+export const AttendeeRegisterSchema = GuestRegisterSchema;
+
 export const ReviewPaymentSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT']),
   rejectionReason: z.string().optional(),
@@ -35,6 +37,7 @@ export const AttendanceVerifySchema = z.object({
 });
 
 export type GuestRegisterInput = z.infer<typeof GuestRegisterSchema>;
+export type AttendeeRegisterInput = z.infer<typeof AttendeeRegisterSchema>;
 export type ReviewPaymentInput = z.infer<typeof ReviewPaymentSchema>;
 export type StaffCheckInInput = z.infer<typeof StaffCheckInSchema>;
 export type AttendanceVerifyInput = z.infer<typeof AttendanceVerifySchema>;

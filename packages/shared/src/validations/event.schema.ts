@@ -60,6 +60,32 @@ export const UpdateEventSchema = z.object({
   location: z.string().min(3, 'Lokasi minimal 3 karakter').optional(),
   attendanceEnabled: z.preprocess(booleanPreprocessor, z.boolean().optional()),
   isPublished: z.preprocess(booleanPreprocessor, z.boolean().optional()),
+}).superRefine((data, ctx) => {
+  if (data.eventStartDate && data.eventEndDate && data.eventEndDate <= data.eventStartDate) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Waktu selesai event harus setelah waktu mulai event',
+      path: ['eventEndDate'],
+    });
+  }
+  if (data.registrationDeadline && data.eventStartDate && data.registrationDeadline > data.eventStartDate) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Batas akhir pendaftaran tidak boleh melewati tanggal mulai event',
+      path: ['registrationDeadline'],
+    });
+  }
+  if (data.isPaid === true) {
+    const hasPrice = data.price !== undefined && data.price > 0;
+    const hasBank = Boolean(data.bankName && data.bankAccountNumber && data.bankAccountHolder);
+    if (!hasPrice || !hasBank) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Event berbayar wajib menyertakan harga > 0 dan informasi rekening lengkap (Bank, No. Rekening, Atas Nama)',
+        path: ['bankName'],
+      });
+    }
+  }
 });
 
 export type CreateEventInput = z.infer<typeof CreateEventSchema>;
